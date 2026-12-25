@@ -13,6 +13,15 @@ try{
  assert.equal(await page.locator('.sidebar-profile [data-tab=profile]').count(),1);
  assert.equal(await page.locator('.rail-profile [data-avatar-kind=rabbit]').count(),1);
  assert.equal(await page.locator('.rail-streak strong').textContent(),'—');assert.equal(await page.locator('.rail-gems strong').textContent(),'—');
+ assert.match((await page.locator('.rail-totals').innerText()).replace(/\s/g,''),/^——$/,'totals show only numbers, no visible labels/units');
+ assert.match(await page.locator('.rail-gems').getAttribute('aria-label'),/雲端尚未確認/,'guest accessible description must not claim cloud confirmation');
+ assert.equal(await page.locator('.rail-totals > div > svg[aria-hidden="true"]').count(),2,'original inline flame and gem SVGs');
+ for(const [selector,label] of [['.rail-streak','連續學習'],['.rail-gems','寶石']]){
+  assert.match(await page.locator(selector).getAttribute('aria-label'),new RegExp(label));
+  const geometry=await page.locator(selector).evaluate(el=>{const a=el.querySelector('svg').getBoundingClientRect(),b=el.querySelector('strong').getBoundingClientRect();return {right:a.right,left:b.left,dy:Math.abs(a.y+a.height/2-b.y-b.height/2),color:getComputedStyle(el.querySelector('strong')).color};});
+  assert.ok(geometry.right<=geometry.left&&geometry.dy<=2,'icon immediately left of vertically centered number');
+  assert.equal(geometry.color,selector==='.rail-streak'?'rgb(255, 184, 76)':'rgb(113, 216, 255)');
+ }
  assert.equal(await page.locator('.daily-progress-label').textContent(),'0 / 10');assert.ok(await page.locator('.right-rail [data-action=daily]').isDisabled());
  assert.equal(await page.locator('main .daily-board').count(),0);
  await page.setViewportSize({width:1440,height:1000});await page.locator('.sidebar [data-tab=more]').click();
