@@ -24,18 +24,18 @@ test('course progress ignores placement and requires every kana latest practiced
  assert.equal(course.currentRow(progress),9);
 });
 
-test('row quizzes repeat only current row into ten real answer slots including three-item rows',()=>{
+test('row quizzes ask each kana once then fill ten actual answers with Chinese vocabulary',()=>{
  for(const row of course.hiraganaRows){
  let q=course.createRowQuiz(row.index,()=>.42);
  assert.equal(q.questions.length,10);assert.equal(q.answers.length,0);
  const readings=row.cards.map(k=>k.romaji);
- assert.deepEqual(new Set(q.questions.map(k=>k.id)),new Set(row.cards.map(k=>k.id)));
+ assert.deepEqual(new Set(q.questions.filter(k=>k.kind==='kana').map(k=>k.id)),new Set(row.cards.map(k=>k.id)));
  for(let i=0;i<10;i++){
- const k=q.questions[i];assert.equal(k.row,row.index);assert.equal(k.script,'hiragana');
+ const k=q.questions[i];if(k.kind==='kana'){assert.equal(k.row,row.index);assert.equal(k.script,'hiragana');
  assert.equal(k.options.length,Math.min(4,row.cards.length));assert.equal(new Set(k.options).size,k.options.length);
- assert.ok(k.options.every(o=>readings.includes(o)));
+ assert.ok(k.options.every(o=>readings.includes(o)));}else{assert.equal(k.kind,'vocabulary');assert.ok(k.options.includes(k.meaning));}
  assert.equal(nextQuestion(q),q);
- q=answerQuiz(q,k.romaji);assert.equal(q.answers.length,i+1);q=nextQuestion(q);
+ q=answerQuiz(q,k.kind==='vocabulary'?k.meaning:k.romaji);assert.equal(q.answers.length,i+1);q=nextQuestion(q);
  }
  assert.equal(q.index,10);assert.equal(q.answers.length,10);
  }

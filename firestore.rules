@@ -79,6 +79,17 @@ service cloud.firestore {
      || (request.resource.data.kind == 'photo' && request.resource.data.value.size() <= 136559
       && request.resource.data.value.matches('^data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+={0,2}$')));
   }
+  // Isolated answer-once vocabulary ledger; no counters or mastery fields.
+  match /users/{uid}/vocabulary/{wordId} {
+   allow read: if owner(uid);
+   allow create: if owner(uid)
+    && wordId.matches('^vocab-(00[1-9]|0[1-9][0-9]|1[0-5][0-9]|16[0-8])$')
+    && request.resource.data.keys().hasAll(['version','encountered','updatedAt'])
+    && request.resource.data.keys().hasOnly(['version','encountered','updatedAt'])
+    && request.resource.data.version is int && request.resource.data.version == 1
+    && request.resource.data.encountered == true
+    && request.resource.data.updatedAt == request.time;
+  }
   match /users/{uid}/progress/{characterId} {
    allow read: if owner(uid);
    allow create: if owner(uid) && valid()

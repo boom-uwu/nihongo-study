@@ -1,6 +1,7 @@
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { vocabulary } from '../src/vocabulary.js';
 import { kana } from '../src/kana.js';
 import { placementQuestions } from '../src/placement.js';
 const evidence = new URL('../evidence/', import.meta.url).pathname;
@@ -102,9 +103,9 @@ function offset(n){const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDat
 export function createCloud(emit){
  const initial={version:1,startDay:offset(-8),days:Object.fromEntries([-7,-6,-5,-2,-1].map(n=>[offset(n),true])),gems:100,totalRewards:1,makeupCount:0,lastMakeupDay:''};
  let game=structuredClone(initial),mode='success',prefs=defaultPreferences();
- const update=()=>emit({user:{uid:'ui-contract-only',displayName:'UI harness'},ready:true,status:'saved',message:'UI contract harness only',gameReady:true,game,placement:null,preferences:prefs,preferencesReady:true});
+ const update=()=>emit({user:{uid:'ui-contract-only',displayName:'UI harness'},ready:true,vocabularyReady:true,status:'saved',message:'UI contract harness only',gameReady:true,game,placement:null,preferences:prefs,preferencesReady:true});
  window.questHarness={calls:[],mode:value=>{mode=value},reset:()=>{game=structuredClone(initial);update()},empty:()=>{game={...initial,days:{},gems:0,totalRewards:0};update()},offset};
- return {init:update,save:async()=>true,networkChanged(){},login(){},logout(){},savePlacement:async()=>({ok:true,message:'assessment saved in harness'}),savePreferences:async value=>{prefs=value;update();return {ok:true,message:'settings saved in harness'}},completeDay:async(targetDay,answered,operationMode)=>{
+ return {init:update,saveVocabulary:async()=>({ok:true}),save:async()=>true,networkChanged(){},login(){},logout(){},savePlacement:async()=>({ok:true,message:'assessment saved in harness'}),savePreferences:async value=>{prefs=value;update();return {ok:true,message:'settings saved in harness'}},completeDay:async(targetDay,answered,operationMode)=>{
  window.questHarness.calls.push({targetDay,answered,mode:operationMode});
  if(mode==='failure')return {ok:false,message:'UI fixture failure: no check-in'};
  if(mode==='duplicate')return {ok:true,changed:false,game,message:'already complete',reward:0,cost:0};
@@ -129,7 +130,7 @@ for (const width of [1100,390]) {
 }
 await quest.setViewportSize({width:1100,height:900});
 quest.on('dialog',dialog=>dialog.accept());
-const answerQuestions=async(count)=>{for(let i=0;i<count;i++){const symbol=await quest.locator('.quiz-symbol').textContent();assert.ok('あいうえお'.includes(symbol),'daily/makeup must stay on row0');assert.equal(await quest.locator('[data-speak], [data-question-speak]').count(),0);const correct=kana.find(k=>k.symbol===symbol).romaji;assert.ok((await quest.locator('[data-answer]').allTextContents()).every(o=>['a','i','u','e','o'].includes(o)));const wrong=(await quest.locator('[data-answer]').allTextContents()).find(s=>s.trim()!==correct).trim();await quest.locator('[data-answer]').filter({hasText:new RegExp('^'+wrong+'$')}).click();await quest.locator('[data-action=next]').click();}};
+const answerQuestions=async(count)=>{for(let i=0;i<count;i++){const symbol=await quest.locator('.quiz-symbol').textContent(),word=vocabulary.find(w=>w.symbol===symbol);if(word){assert.ok([...symbol].every(c=>'あいうえお'.includes(c)));assert.equal(await quest.locator('.vocabulary-romaji').textContent(),word.romaji);assert.equal(await quest.locator('[data-question-speak]').count(),1);}else{assert.ok('あいうえお'.includes(symbol),'daily/makeup kana must stay on row0');assert.equal(await quest.locator('[data-speak], [data-question-speak]').count(),0);assert.ok((await quest.locator('[data-answer]').allTextContents()).every(o=>['a','i','u','e','o'].includes(o)));}const correct=word?.meaning||kana.find(k=>k.symbol===symbol).romaji;const wrong=(await quest.locator('[data-answer]').allTextContents()).find(s=>s.trim()!==correct).trim();await quest.locator('[data-answer]').filter({hasText:new RegExp('^'+wrong+'$')}).click();await quest.locator('[data-action=next]').click();}};
 await quest.locator('[data-action=daily]').click();
 await answerQuestions(9);
 await quest.locator('[data-action=quit]').click();

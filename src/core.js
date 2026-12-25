@@ -31,7 +31,7 @@ export function answerQuiz(quiz, selected) {
   if (quiz.answers.length > quiz.index || quiz.index >= quiz.questions.length) return quiz;
   const q = quiz.questions[quiz.index];
   if (!q.options.includes(selected)) return quiz;
-  return {...quiz, answers:[...quiz.answers, {id:q.id, selected, correct:selected === q.romaji}]};
+  return {...quiz, answers:[...quiz.answers, {id:q.id, kind:q.kind||'kana', selected, correct:selected === (q.kind==='vocabulary'?q.meaning:q.romaji)}]};
 }
 export function nextQuestion(quiz) {
   return quiz.index < quiz.questions.length && quiz.answers.length > quiz.index ? {...quiz, index:quiz.index+1} : quiz;
@@ -39,5 +39,6 @@ export function nextQuestion(quiz) {
 export function quizSummary(quiz) {
   const answered = quiz.answers.length;
   const correct = quiz.answers.filter(a => a.correct).length;
-  return {answered, correct, total:quiz.questions.length, percent:answered ? Math.round(correct/answered*100) : 0};
+  const byKind=kind=>{const answers=quiz.answers.filter(a=>(a.kind||'kana')===kind);return {answered:answers.length,correct:answers.filter(a=>a.correct).length,total:quiz.questions.filter(q=>(q.kind||'kana')===kind).length};};
+  return {answered, correct, total:quiz.questions.length, percent:answered ? Math.round(correct/answered*100) : 0,...(quiz.courseRow!=null?{kana:byKind('kana'),vocabulary:byKind('vocabulary')}: {})};
 }
