@@ -1,5 +1,6 @@
 import './style.css';
 import { kana } from './kana.js';
+import { kanaChart } from './kana-chart.js';
 import { hiraganaRows, rowComplete, currentRow, createRowQuiz } from './course.js';
 import { createQuiz, answerQuiz, nextQuestion, quizSummary, recordAttempt, mistakes, progressSummary } from './core.js';
 import { readCache, writeCache } from './progress.js';
@@ -52,7 +53,7 @@ const mascot=`<span class="riceball" aria-hidden="true"><span class="rice-face">
 function shiftedDay(day,offset){const date=new Date(`${day}T12:00:00Z`);date.setUTCDate(date.getUTCDate()+offset);return date.toISOString().slice(0,10);}
 function dismissIntro(){localSet(DISMISSED,'1');state.onboarding=false;}
 function currentPlacement(){return state.user?state.placement:guestPlacement();}
-function onboardingView(){return `<div class="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><section class="onboarding-card"><button class="text-button onboarding-skip" data-action="onboarding-skip">先跳過</button><div class="intro-animation">${mascot}<span class="floating-kana">あ</span><span class="floating-kana second">い</span></div><span class="eyebrow">你好，我是小飯糰</span><h1 id="onboarding-title">從平假名第一行開始</h1><p>先認識 あいうえお，用簡單例字記住每個字，再練習同一行。一步一步，不會混入片假名或旅行單字。</p><p class="muted">只是入門建議，不是 JLPT 程度認證。${state.user?'完成後存入此帳號。':'訪客結果只留在這個瀏覽器，不會自動轉入帳號。'}</p><button class="primary" data-action="beginner-start">從 あいうえお 開始 →</button><button class="text-button" data-action="placement-start">選用：10 題程度探索（含片假名與旅行短句）</button><button class="text-button" data-action="onboarding-skip">直接去學習</button></section></div>`;}
+function onboardingView(){return `<div class="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><section class="onboarding-card"><button class="text-button onboarding-skip" data-action="onboarding-skip">先跳過</button><div class="intro-animation">${mascot}<span class="floating-kana">あ</span><span class="floating-kana second">い</span></div><span class="eyebrow">你好，我是小飯糰</span><h1 id="onboarding-title">從平假名第一行開始</h1><p>先認識 あいうえお，點選假名聽讀音，再練習同一行。一步一步，不會混入片假名或旅行單字。</p><p class="muted">只是入門建議，不是 JLPT 程度認證。${state.user?'完成後存入此帳號。':'訪客結果只留在這個瀏覽器，不會自動轉入帳號。'}</p><button class="primary" data-action="beginner-start">從 あいうえお 開始 →</button><button class="text-button" data-action="placement-start">選用：10 題程度探索（含片假名與旅行短句）</button><button class="text-button" data-action="onboarding-skip">直接去學習</button></section></div>`;}
 function dayStrip(days,today,start=today){return Array.from({length:7},(_,i)=>{const date=shiftedDay(start,i),done=days?.[date]===true;return `<div class="week-day ${done?'done':date===today||date===shiftedDay(today,1)?'upcoming':''}" aria-label="${date} ${done?'已完成':date>today?'尚未到來':'未完成'}"><small>${['日','一','二','三','四','五','六'][new Date(`${date}T12:00:00Z`).getUTCDay()]}</small><b>${done?'✓':date.slice(8)}</b><span>${date.slice(5)}</span></div>`;}).join('');}
 function dailyView(){
  const today=dayKey(),game=state.game,available=Boolean(state.user&&state.gameReady&&game&&navigator.onLine);
@@ -143,7 +144,7 @@ function stats(){
 function selectedCourseRow(){return state.courseRow??currentRow(state.progress);}
 function courseView(){
  const index=selectedCourseRow(),row=hiraganaRows[index],done=rowComplete(state.progress,index),unlocked=currentRow(state.progress);
- return `<section class="intro"><div><span class="eyebrow">HIRAGANA / 一行一步</span><h1>先把平假名，慢慢記住。</h1><p>46 個清音・10 行。例字是記字提示，不是單字測驗；練習只問目前這一行。</p></div></section><section id="hiragana-course" class="course-panel study-panel"><div class="section-heading"><div><span class="eyebrow">第 ${index+1} / 10 行</span><h2>${row.cards.map(k=>k.symbol).join('')}</h2></div><span class="count-label">${done?'這一行已完成 ✓':'先看卡片，再練習'}</span></div><nav class="course-rows" aria-label="平假名課程">${hiraganaRows.map(r=>`<button data-course-row="${r.index}" ${r.index>unlocked?'disabled':''} aria-pressed="${index===r.index}" class="${index===r.index?'selected':''}">${r.cards.map(k=>k.symbol).join('')} ${rowComplete(state.progress,r.index)?'✓':''}</button>`).join('')}</nav><div class="course-cards">${row.cards.map(k=>`<article class="course-kana"><button class="kana-card" data-kana="${k.id}" aria-label="${k.symbol}，查看卡片"><span class="kana-character" lang="ja">${k.symbol}</span>${state.romaji?`<span class="kana-romaji">${reading(k)}</span>`:''}</button><p class="course-word" lang="ja">${k.symbol} → ${k.word}</p>${state.romaji&&state.preferences.annotation==='romaji'?`<p class="course-word-reading" lang="ja-Latn">${k.wordRomaji}</p>`:''}<strong>${k.meaning}</strong><p>${k.note}</p><button class="text-button" data-word="${k.id}">聽例字發音</button></article>`).join('')}</div><p class="lesson-note">每個字實際練習且最近一次答對後，才能前往下一行。不會自動跳到片假名。</p><button class="primary" data-action="course-practice">練習這一行・10 題 →</button>${done&&index<9?`<button class="secondary" data-course-row="${index+1}">前往下一行：${hiraganaRows[index+1].cards.map(k=>k.symbol).join('')} →</button>`:done?'<p class="success-note">46 個平假名清音都練習過了！可以回頭複習；其他工具由你自行選擇。</p>':''}<p><button class="text-button" data-tab="kana">選用工具：完整假名資料庫（含片假名）</button></p></section>${stats()}${dailyView()}`;
+ return `<section class="intro"><div><span class="eyebrow">HIRAGANA / 一行一步</span><h1>先把平假名，慢慢記住。</h1><p>46 個清音・10 行。點選假名聽讀音，練習只問目前這一行。</p></div></section><section id="hiragana-course" class="course-panel study-panel"><div class="section-heading"><div><span class="eyebrow">第 ${index+1} / 10 行</span><h2>${row.cards.map(k=>k.symbol).join('')}</h2></div><span class="count-label">${done?'這一行已完成 ✓':'先看卡片，再練習'}</span></div><nav class="course-rows" aria-label="平假名課程">${hiraganaRows.map(r=>`<button data-course-row="${r.index}" ${r.index>unlocked?'disabled':''} aria-pressed="${index===r.index}" class="${index===r.index?'selected':''}">${r.cards.map(k=>k.symbol).join('')} ${rowComplete(state.progress,r.index)?'✓':''}</button>`).join('')}</nav><div class="course-cards">${row.cards.map(k=>`<article class="course-kana"><button class="kana-card" data-pronounce="${k.romaji==='wo'?'お':k.symbol}" aria-label="聆聽 ${k.symbol} 發音"><span class="kana-character" lang="ja">${k.symbol}</span>${state.romaji?`<span class="kana-romaji">${reading(k)}</span>`:''}</button></article>`).join('')}</div><p class="lesson-note">「を」作助詞通常讀 o（表記 wo）；「ん」通常不在單字開頭。每個字實際練習且最近一次答對後，才能前往下一行。不會自動跳到片假名。</p><button class="primary" data-action="course-practice">練習這一行・10 題 →</button>${done&&index<9?`<button class="secondary" data-course-row="${index+1}">前往下一行：${hiraganaRows[index+1].cards.map(k=>k.symbol).join('')} →</button>`:done?'<p class="success-note">46 個平假名清音都練習過了！可以回頭複習；其他工具由你自行選擇。</p>':''}<p><button class="text-button" data-tab="kana">選用工具：完整假名資料庫（含片假名）</button></p></section>${stats()}${dailyView()}`;
 }
 function startCourse(context='course',targetDay=null){
  if(state.user&&!state.ready){notify('請等待雲端進度載入後再開始。');return;}
@@ -151,6 +152,7 @@ function startCourse(context='course',targetDay=null){
 }
 function basic(){
  if(state.tab==='basic')return courseView();
+ if(!state.review)return kanaChart({script:state.script,showReading:state.romaji,reading})+stats();
  const cards=pool();
  const practiced=cards.filter(k=>state.progress[k.id]?.attempts>0).length;
  return `${state.tab==='basic'?dailyView():'<section class="intro"><div><span class="eyebrow">KANA / 一字一步</span><h1>我的五十音</h1><p>認形、聽音，再試著想起來。</p></div></section>'}${stats()}
@@ -218,13 +220,14 @@ document.addEventListener('click',event=>{
  if(button.dataset.preference){updatePreferences({[button.dataset.preference]:!state.preferences[button.dataset.preference]});return;}
  if(button.dataset.annotation){updatePreferences({annotation:button.dataset.annotation});return;}
  if(button.dataset.tab==='more'){state.moreOpen=!state.moreOpen;render();return;}
- if(button.dataset.tab){state.moreOpen=false;if(state.quiz && !confirm('離開會結束本次練習；已作答紀錄會保留。'))return;state.tab=button.dataset.tab;state.quiz=null;render();return;}
+ if(button.dataset.tab){state.moreOpen=false;if(state.quiz && !confirm('離開會結束本次練習；已作答紀錄會保留。'))return;state.tab=button.dataset.tab;if(state.tab==='kana')state.review=false;state.quiz=null;render();return;}
  if(button.hasAttribute('data-course-row')){const row=Number(button.dataset.courseRow);if(row<=currentRow(state.progress)){state.courseRow=row;render();}return;}
  if(button.dataset.script){state.script=button.dataset.script;render();return;}
+ if(button.dataset.chartPractice){startQuiz(kana.filter(k=>k.script===state.script&&k.group===button.dataset.chartPractice));return;}
  if(button.dataset.group){state.group=button.dataset.group;render();return;}
  if(button.dataset.kana){card(button.dataset.kana);return;}
  if(button.hasAttribute('data-question-speak')){const q=state.quiz?.context==='placement'?state.quiz.questions[state.quiz.index]:null;if(q?.kind==='phrase')speak(q.symbol);return;}
- if(button.dataset.word){speak(hiraganaRows.flatMap(r=>r.cards).find(k=>k.id===button.dataset.word).word);return;}
+ if(button.dataset.pronounce){speak(button.dataset.pronounce);return;}
  if(button.dataset.speak){speak(kana.find(k=>k.id===button.dataset.speak).symbol);return;}
  if(button.dataset.phrase){speak(phrases[Number(button.dataset.phrase)].jp);return;}
  if(button.hasAttribute('data-answer')){
@@ -238,7 +241,7 @@ document.addEventListener('click',event=>{
  case 'shop-makeup':state.tab='daily';render();$('.makeup').open=true;$('#makeup-date').focus({preventScroll:true});break;
  case 'review':state.review=true;state.tab='kana';render();break;
  case 'all':state.review=false;render();break;
- case 'practice':startQuiz(pool());break;
+ case 'practice':startQuiz(state.review?pool():kana.filter(k=>k.script===state.script&&k.group==='basic'));break;
  case 'exam':startQuiz(kana,20);break;
  case 'next':{state.quiz=nextQuestion(state.quiz);render();if(state.quiz.index>=state.quiz.questions.length){if(state.quiz.context==='placement')saveAssessment();else completeQuest();}break;}
  case 'daily':startDaily('daily');break;

@@ -15,8 +15,8 @@ try{
  assert.match(await page.locator('.daily-copy').textContent(),/あいうえお.*10 題/);
  assert.equal(await page.locator('.course-kana').count(),5);
  assert.deepEqual(await page.locator('.course-kana .kana-character').allTextContents(),[...'あいうえお']);
- for(const word of ['あめ','いぬ','うみ','えき','おに'])assert.ok((await page.locator('#hiragana-course').textContent()).includes(word));
- assert.deepEqual(await page.locator('.course-word-reading').allTextContents(),['ame','inu','umi','eki','oni']);
+ assert.equal(await page.locator('.course-word, .course-word-reading, [data-word]').count(),0);
+ assert.deepEqual(await page.locator('.course-kana .kana-romaji').allTextContents(),['a','i','u','e','o']);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.screenshot({path:evidence+'course-row0-mobile.png',fullPage:true,animations:'disabled'});
  await page.locator('[data-action=course-practice]').click();
@@ -69,6 +69,6 @@ try{
  assert.equal(await returning.locator('.course-kana').count(),3);
  await returning.close();
  assert.deepEqual(errors,[]);
- await writeFile(evidence+'course-browser-results.json',JSON.stringify({passed:true,scope:'local browser and isolated progress fixture; no production auth or writes',checks:['beginner onboarding default; optional diagnostic retained','five row0 mnemonic words','ten actual row0 answers and row-only distractors','no pre-answer voice','explicit next row and revisit','390px no overflow','reading visibility and kana annotation','asynchronous account snapshot selects correct row','session pin and account reset','whole-row retry accurately labelled','three-option final row ten real answers','46-kana completion without auto katakana'],pageErrors:errors},null,2));
- console.log('PASS sequential course: onboarding, row0 mnemonic cards, 10 real row-only answers/options, no preanswer voice, explicit next, revisit, mobile overflow');
+ await writeFile(evidence+'course-browser-results.json',JSON.stringify({passed:true,scope:'local browser and isolated progress fixture; no production auth or writes',checks:['beginner onboarding default; optional diagnostic retained','five compact row0 kana buttons','ten actual row0 answers and row-only distractors','no pre-answer voice','explicit next row and revisit','390px no overflow','reading visibility and kana annotation','asynchronous account snapshot selects correct row','session pin and account reset','whole-row retry accurately labelled','three-option final row ten real answers','46-kana completion without auto katakana'],pageErrors:errors},null,2));
+ console.log('PASS sequential course: onboarding, row0 kana buttons, 10 real row-only answers/options, no preanswer voice, explicit next, revisit, mobile overflow');
 }finally{await browser.close();}

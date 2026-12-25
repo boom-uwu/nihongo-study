@@ -1,5 +1,7 @@
 # Sequential hiragana beginner course
 
+**Update: kana-chart revision supersedes mnemonic word cards.** The current course retains row sequencing, quiz/progress logic and daily/makeup behavior, but shows compact kana listening buttons with no fixed example words or wordRomaji. Current UI and verification: [KANA-CHART-HANDOVER.md](./KANA-CHART-HANDOVER.md). Implementation details and test results below are a historical handover for the original course, not the latest chart release.
+
 ## Scope and boundaries
 
 Implemented in `/root/nihongo-study`, starting from `61bf4d2`. Existing backup supplied by parent: `/root/nihongo-backups/before-sequential-hiragana-20261225T163630Z.tar.gz`.

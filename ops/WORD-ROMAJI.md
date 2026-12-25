@@ -1,4 +1,6 @@
-# Example-word romanization
+# Example-word romanization — superseded
+
+**Historical record only.** The user rejected the fixed 46-word mnemonic feature. Active course vocabulary, meanings, wordRomaji data and word-playback handler have been removed. See [KANA-CHART-HANDOVER.md](./KANA-CHART-HANDOVER.md) for the current direct-listening chart and compact sequential course. The following describes the previous, no-longer-active implementation.
 
 Course mnemonic cards show the full example word's romanization immediately below the Japanese example and above its Chinese meaning. First row: あめ/ame, いぬ/inu, うみ/umi, えき/eki, おに/oni. All46 examples have explicit readings in src/course.js (`wordRomaji`); the particle example みずを のむ uses `mizu o nomu`, not `wo` pronunciation.
 
