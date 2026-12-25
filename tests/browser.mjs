@@ -114,6 +114,20 @@ export function createCloud(emit){
 `}));
 await quest.goto(process.env.APP_URL||'http://localhost:5173');
 assert.equal(await quest.locator('.celebration-overlay').count(),0);
+// Account navigation contract only; this fixture is not Google authentication.
+for (const width of [1100,390]) {
+ await quest.setViewportSize({width,height:900});
+ const profile=quest.locator('.sidebar-profile [data-tab=profile]');
+ assert.equal(await quest.locator('[data-tab=profile]').count(),1);
+ await profile.click();
+ await quest.getByRole('heading',{name:'我的學習小檔案'}).waitFor();
+ assert.equal(await profile.getAttribute('aria-current'),'page');
+ assert.match(await quest.locator('main').textContent(),/個人帳號・UI harness/);
+ assert.equal(await quest.locator('.sidebar-bottom').count(),0);
+ assert.equal(await quest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await quest.locator('[data-tab=basic]').click();
+}
+await quest.setViewportSize({width:1100,height:900});
 quest.on('dialog',dialog=>dialog.accept());
 const answerQuestions=async(count)=>{for(let i=0;i<count;i++){const symbol=await quest.locator('.quiz-symbol').textContent();assert.ok('あいうえお'.includes(symbol),'daily/makeup must stay on row0');assert.equal(await quest.locator('[data-speak], [data-question-speak]').count(),0);const correct=kana.find(k=>k.symbol===symbol).romaji;assert.ok((await quest.locator('[data-answer]').allTextContents()).every(o=>['a','i','u','e','o'].includes(o)));const wrong=(await quest.locator('[data-answer]').allTextContents()).find(s=>s.trim()!==correct).trim();await quest.locator('[data-answer]').filter({hasText:new RegExp('^'+wrong+'$')}).click();await quest.locator('[data-action=next]').click();}};
 await quest.locator('[data-action=daily]').click();
