@@ -1,5 +1,6 @@
 import './style.css';
 import { kana } from './kana.js';
+import { hiraganaRows, rowComplete, currentRow, createRowQuiz } from './course.js';
 import { createQuiz, answerQuiz, nextQuestion, quizSummary, recordAttempt, mistakes, progressSummary } from './core.js';
 import { readCache, writeCache } from './progress.js';
 import { createCloud } from './cloud.js';
@@ -51,7 +52,7 @@ const mascot=`<span class="riceball" aria-hidden="true"><span class="rice-face">
 function shiftedDay(day,offset){const date=new Date(`${day}T12:00:00Z`);date.setUTCDate(date.getUTCDate()+offset);return date.toISOString().slice(0,10);}
 function dismissIntro(){localSet(DISMISSED,'1');state.onboarding=false;}
 function currentPlacement(){return state.user?state.placement:guestPlacement();}
-function onboardingView(){return `<div class="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><section class="onboarding-card"><button class="text-button onboarding-skip" data-action="onboarding-skip">先跳過</button><div class="intro-animation">${mascot}<span class="floating-kana">あ</span><span class="floating-kana second">ア</span></div><span class="eyebrow">你好，我是小飯糰</span><h1 id="onboarding-title">找到你的起點</h1><p>用 10 題認字與旅行短句，選一條適合今天的學習路。不限時間，不需要猜自己是什麼程度。</p><p class="muted">只是入門建議，不是 JLPT 程度認證。${state.user?'完成後存入此帳號。':'訪客結果只留在這個瀏覽器，不會自動轉入帳號。'}</p><button class="primary" data-action="placement-start">開始 10 題小探索 →</button><button class="text-button" data-action="onboarding-skip">直接去學習</button></section></div>`;}
+function onboardingView(){return `<div class="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><section class="onboarding-card"><button class="text-button onboarding-skip" data-action="onboarding-skip">先跳過</button><div class="intro-animation">${mascot}<span class="floating-kana">あ</span><span class="floating-kana second">い</span></div><span class="eyebrow">你好，我是小飯糰</span><h1 id="onboarding-title">從平假名第一行開始</h1><p>先認識 あいうえお，用簡單例字記住每個字，再練習同一行。一步一步，不會混入片假名或旅行單字。</p><p class="muted">只是入門建議，不是 JLPT 程度認證。${state.user?'完成後存入此帳號。':'訪客結果只留在這個瀏覽器，不會自動轉入帳號。'}</p><button class="primary" data-action="beginner-start">從 あいうえお 開始 →</button><button class="text-button" data-action="placement-start">選用：10 題程度探索（含片假名與旅行短句）</button><button class="text-button" data-action="onboarding-skip">直接去學習</button></section></div>`;}
 function dayStrip(days,today,start=today){return Array.from({length:7},(_,i)=>{const date=shiftedDay(start,i),done=days?.[date]===true;return `<div class="week-day ${done?'done':date===today||date===shiftedDay(today,1)?'upcoming':''}" aria-label="${date} ${done?'已完成':date>today?'尚未到來':'未完成'}"><small>${['日','一','二','三','四','五','六'][new Date(`${date}T12:00:00Z`).getUTCDay()]}</small><b>${done?'✓':date.slice(8)}</b><span>${date.slice(5)}</span></div>`;}).join('');}
 function dailyView(){
  const today=dayKey(),game=state.game,available=Boolean(state.user&&state.gameReady&&game&&navigator.onLine);
@@ -62,7 +63,7 @@ function dailyView(){
  const missed=Boolean(selected&&game&&selected>=game.startDay&&selected<=yesterday&&!game.days[selected]);
  const canMakeup=available&&missed&&game.gems>=50&&game.lastMakeupDay!==today;
  const assessment=currentPlacement();
- return `<section class="daily-board" aria-label="每日學習任務"><div class="daily-main"><div class="daily-copy"><span class="eyebrow">DAILY QUEST / 台灣時間</span><h1>今天，<span class="daily-title">和日文碰個面。</span></h1><p>完成 10 題就能簽到，不必全對。連續每 3 天獲得 100 寶石。</p><button class="primary" data-action="daily" ${!available||done?'disabled':''}>${done?'今天已完成 ✓':'開始今日 10 題 →'}</button><small>${!state.user?'登入後才有簽到與寶石；訪客仍可自由練習。':!available?'等待雲端確認，任務暫不可用。':done?'明天再來，一起接著走。':'中途離開不簽到、不發獎勵。'}</small></div><div class="daily-mascot">${mascot}<span class="mascot-bubble">${done?'做得好！':'一題，一口進步。'}</span></div></div><div class="daily-side"><div class="game-totals"><div><span class="gem" aria-hidden="true">◆</span><strong>${available?game.gems:'—'}</strong><small>雲端寶石</small></div><div><strong>${available?streak:'—'} <span>天</span></strong><small>目前連續簽到</small></div></div><div class="week-strip">${dayStrip(available?game.days:{},today,shiftedDay(today,-6))}</div><details class="makeup"><summary>簽到日曆與補簽 <span>50 ◆ / 次</span></summary><p>可補首次使用日至昨天的漏簽。每天最多補一次；答完 10 題才扣 50 寶石並補簽，中途退出免費。每日練習與補簽分開計算。</p><label for="makeup-date">選擇漏簽日期</label><input id="makeup-date" type="date" min="${game?.startDay||today}" max="${yesterday}" value="${escape(selected)}" ${!available||game.startDay>yesterday?'disabled':''}><p class="makeup-hint">${!available?'登入並等候雲端確認後使用。':game.lastMakeupDay===today?'今天已使用過補簽。':game.gems<50?'寶石不足 50，暫時無法補簽。':selected?(game.days[selected]?'這天已完成，無須補簽。':missed?`${selected} 漏簽・完成 10 題扣 50 寶石。`:'請選擇可補簽的漏簽日期。'):'選好日期後，開始專屬補簽練習。'}</p><button class="secondary" data-action="makeup" ${canMakeup?'':'disabled'}>為 ${escape(selected||'所選日期')} 補簽・50 ◆</button>${available?`<div class="calendar-history"><strong>已完成日期</strong><p>${Object.keys(game.days).filter(date=>game.days[date]).sort().reverse().map(date=>`<span>${date} ✓</span>`).join('')||'還沒有完成日期，從今天開始。'}</p><small>累積補簽 ${game.makeupCount} 次。日曆僅呈現已完成日期，不推測個別日期的完成方式。</small></div>`:''}</details></div></section><section class="placement-banner"><div><strong>${assessment?`你的起點：${placementLabels[assessment.recommendation]||'五十音起步'}`:'不確定從哪裡開始？'}</strong><span>${assessment?`${assessment.score} / 10・${state.user?'帳號評量':'訪客本機結果'}・僅為入門建議`:'10 題小探索，認識自己的學習起點。'}</span></div><button class="secondary" data-action="placement">${assessment?'重新探索':'找我的起點'} →</button></section>`;
+ return `<section class="daily-board" aria-label="每日學習任務"><div class="daily-main"><div class="daily-copy"><span class="eyebrow">DAILY QUEST / 台灣時間</span><h1>今天，<span class="daily-title">和日文碰個面。</span></h1><p>本次只練 ${hiraganaRows[selectedCourseRow()].cards.map(k=>k.symbol).join('')}，重複練習共 10 題。完成就能簽到，不必全對。連續每 3 天獲得 100 寶石。</p><button class="primary" data-action="daily" ${!available||done?'disabled':''}>${done?'今天已完成 ✓':'開始今日 10 題 →'}</button><small>${!state.user?'登入後才有簽到與寶石；訪客仍可自由練習。':!available?'等待雲端確認，任務暫不可用。':done?'明天再來，一起接著走。':'中途離開不簽到、不發獎勵。'}</small></div><div class="daily-mascot">${mascot}<span class="mascot-bubble">${done?'做得好！':'一題，一口進步。'}</span></div></div><div class="daily-side"><div class="game-totals"><div><span class="gem" aria-hidden="true">◆</span><strong>${available?game.gems:'—'}</strong><small>雲端寶石</small></div><div><strong>${available?streak:'—'} <span>天</span></strong><small>目前連續簽到</small></div></div><div class="week-strip">${dayStrip(available?game.days:{},today,shiftedDay(today,-6))}</div><details class="makeup"><summary>簽到日曆與補簽 <span>50 ◆ / 次</span></summary><p>可補首次使用日至昨天的漏簽。每天最多補一次；答完 10 題才扣 50 寶石並補簽，中途退出免費。每日練習與補簽分開計算。</p><label for="makeup-date">選擇漏簽日期</label><input id="makeup-date" type="date" min="${game?.startDay||today}" max="${yesterday}" value="${escape(selected)}" ${!available||game.startDay>yesterday?'disabled':''}><p class="makeup-hint">${!available?'登入並等候雲端確認後使用。':game.lastMakeupDay===today?'今天已使用過補簽。':game.gems<50?'寶石不足 50，暫時無法補簽。':selected?(game.days[selected]?'這天已完成，無須補簽。':missed?`${selected} 漏簽・完成 10 題扣 50 寶石。`:'請選擇可補簽的漏簽日期。'):'選好日期後，開始專屬補簽練習。'}</p><button class="secondary" data-action="makeup" ${canMakeup?'':'disabled'}>為 ${escape(selected||'所選日期')} 補簽・50 ◆</button>${available?`<div class="calendar-history"><strong>已完成日期</strong><p>${Object.keys(game.days).filter(date=>game.days[date]).sort().reverse().map(date=>`<span>${date} ✓</span>`).join('')||'還沒有完成日期，從今天開始。'}</p><small>累積補簽 ${game.makeupCount} 次。日曆僅呈現已完成日期，不推測個別日期的完成方式。</small></div>`:''}</details></div></section><section class="placement-banner"><div><strong>選用工具：程度探索</strong><span>含片假名與旅行短句；結果不影響平假名課程。${assessment?`上次 ${assessment.score} / 10・僅為入門建議`:''}</span></div><button class="secondary" data-action="placement">選用：10 題探索 →</button></section>`;
 }
 function streakView(){
  const info=state.celebration;if(!info)return '';
@@ -91,7 +92,7 @@ function startDaily(context){
  if(!target||target<game.startDay||target>=today||game.gems<50||game.lastMakeupDay===today){notify('無法補簽：請確認日期、寶石餘額與今日補簽次數。');return;}
  if(!confirm(`補簽 ${target}：完成全部 10 題後扣除 50 寶石並簽到。中途離開不扣款。確定開始？`))return;
  }
- startQuiz(kana,10,context,target);
+ startCourse(context,target);
 }
 async function completeQuest(){
  const quiz=state.quiz;if(!quiz||!['daily','makeup'].includes(quiz.context)||quiz.answers.length!==10||quiz.completing||quiz.completion?.ok)return;
@@ -106,13 +107,13 @@ async function completeQuest(){
 
 const $ = s => document.querySelector(s);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state={preferences:guestPreferences(),preferencesReady:false,preferencesSaving:false,moreOpen:false,onboarding:!localGet(DISMISSED),placement:null,game:null,gameReady:false,makeupDate:'',celebration:null,tab:'basic',script:'hiragana',group:'basic',romaji:true,review:false,quiz:null,user:null,progress:readCache(localStorage,null),status:'loading',message:'正在檢查雲端設定',ready:false,pending:0};
+let state={courseRow:null,preferences:guestPreferences(),preferencesReady:false,preferencesSaving:false,moreOpen:false,onboarding:!localGet(DISMISSED),placement:null,game:null,gameReady:false,makeupDate:'',celebration:null,tab:'basic',script:'hiragana',group:'basic',romaji:true,review:false,quiz:null,user:null,progress:readCache(localStorage,null),status:'loading',message:'正在檢查雲端設定',ready:false,pending:0};
 let toastTimer;
 function notify(text) {$('#toast').textContent=text;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),5000);}
 function persist() {try{writeCache(localStorage,state.user?.uid,state.progress);}catch{notify('瀏覽器無法儲存本機快取，關閉前請匯出進度。');}}
 const cloud=createCloud(change=>{
   const reset=change.reset;
-  if(reset){state.quiz=null;state.celebration=null;state.makeupDate='';state.preferences=change.user?defaultPreferences():guestPreferences();state.preferencesReady=false;state.preferencesSaving=false;state.game=null;state.gameReady=false;state.placement=null;state.review=false;state.progress=readCache(localStorage,change.user?.uid);}
+  if(reset){state.courseRow=null;state.quiz=null;state.celebration=null;state.makeupDate='';state.preferences=change.user?defaultPreferences():guestPreferences();state.preferencesReady=false;state.preferencesSaving=false;state.game=null;state.gameReady=false;state.placement=null;state.review=false;state.progress=readCache(localStorage,change.user?.uid);}
   state={...state,...change};
   if(!state.preferences)state.preferences=state.user?defaultPreferences():guestPreferences();
   if(change.placement){dismissIntro();}
@@ -139,7 +140,17 @@ function stats(){
   const s=progressSummary(state.progress);
   return `<section id="stats" class="stats" aria-label="實際學習進度"><div><small>已練習假名</small><strong>${s.practiced}<span> / ${kana.length}</span></strong></div><div><small>累積作答</small><strong>${s.attempts}<span> 題</span></strong></div><div><small>整體正確率</small><strong>${s.attempts?s.accuracy+'%':'—'}<span>${s.attempts?'':'尚未作答'}</span></strong></div><button data-action="review" class="review-stat"><span>待複習</span><strong>${mistakes(state.progress).length}</strong><span>個假名 →</span></button></section>`;
 }
+function selectedCourseRow(){return state.courseRow??currentRow(state.progress);}
+function courseView(){
+ const index=selectedCourseRow(),row=hiraganaRows[index],done=rowComplete(state.progress,index),unlocked=currentRow(state.progress);
+ return `<section class="intro"><div><span class="eyebrow">HIRAGANA / 一行一步</span><h1>先把平假名，慢慢記住。</h1><p>46 個清音・10 行。例字是記字提示，不是單字測驗；練習只問目前這一行。</p></div></section><section id="hiragana-course" class="course-panel study-panel"><div class="section-heading"><div><span class="eyebrow">第 ${index+1} / 10 行</span><h2>${row.cards.map(k=>k.symbol).join('')}</h2></div><span class="count-label">${done?'這一行已完成 ✓':'先看卡片，再練習'}</span></div><nav class="course-rows" aria-label="平假名課程">${hiraganaRows.map(r=>`<button data-course-row="${r.index}" ${r.index>unlocked?'disabled':''} aria-pressed="${index===r.index}" class="${index===r.index?'selected':''}">${r.cards.map(k=>k.symbol).join('')} ${rowComplete(state.progress,r.index)?'✓':''}</button>`).join('')}</nav><div class="course-cards">${row.cards.map(k=>`<article class="course-kana"><button class="kana-card" data-kana="${k.id}" aria-label="${k.symbol}，查看卡片"><span class="kana-character" lang="ja">${k.symbol}</span>${state.romaji?`<span class="kana-romaji">${reading(k)}</span>`:''}</button><p class="course-word" lang="ja">${k.symbol} → ${k.word}</p><strong>${k.meaning}</strong><p>${k.note}</p><button class="text-button" data-word="${k.id}">聽例字發音</button></article>`).join('')}</div><p class="lesson-note">每個字實際練習且最近一次答對後，才能前往下一行。不會自動跳到片假名。</p><button class="primary" data-action="course-practice">練習這一行・10 題 →</button>${done&&index<9?`<button class="secondary" data-course-row="${index+1}">前往下一行：${hiraganaRows[index+1].cards.map(k=>k.symbol).join('')} →</button>`:done?'<p class="success-note">46 個平假名清音都練習過了！可以回頭複習；其他工具由你自行選擇。</p>':''}<p><button class="text-button" data-tab="kana">選用工具：完整假名資料庫（含片假名）</button></p></section>${stats()}${dailyView()}`;
+}
+function startCourse(context='course',targetDay=null){
+ if(state.user&&!state.ready){notify('請等待雲端進度載入後再開始。');return;}
+ const index=selectedCourseRow();state.courseRow=index;state.quiz={...createRowQuiz(index),context,targetDay};render();$('#main').focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+}
 function basic(){
+ if(state.tab==='basic')return courseView();
  const cards=pool();
  const practiced=cards.filter(k=>state.progress[k.id]?.attempts>0).length;
  return `${state.tab==='basic'?dailyView():'<section class="intro"><div><span class="eyebrow">KANA / 一字一步</span><h1>我的五十音</h1><p>認形、聽音，再試著想起來。</p></div></section>'}${stats()}
@@ -164,7 +175,7 @@ function quizView(){
  if(qz.context==='placement')return placementView();
  if(qz.index>=qz.questions.length){
  const wrong=qz.answers.filter(a=>!a.correct);
- return `<section class="result-panel"><span class="eyebrow">おつかれさま / 這次練習完成了</span><h1>${s.correct===s.total?'每一題，都認出來了。':'每一次想起來，都是進步。'}</h1><div class="result-score"><strong>${s.correct} / ${s.total}</strong><span>答對題數</span></div><p>本次正確率 <b>${s.percent}%</b>，實際作答 ${s.answered} 題。</p>${['daily','makeup'].includes(qz.context)?`<div class="quest-result" role="status"><strong>${qz.context==='daily'?'每日任務':'補簽 '+qz.targetDay}</strong><p>${escape(qz.completing?'等待雲端確認…':qz.completion?.message||'10 題已完成，等待簽到確認。')}</p>${qz.completion?.ok?`<p>${qz.context==='makeup'?`實際扣除 ${qz.completion.cost||0} 寶石。`:''}${qz.completion.reward>0?`獲得 ${qz.completion.reward} 寶石。`:''}</p>`:qz.completing?'':'<button class="secondary" data-action="quest-retry">重新確認簽到</button>'}</div>`:''}<p class="result-storage">${state.user?'雲端儲存狀態請以上方提示為準；有待傳或錯誤不代表已儲存。':'本次作答已加入本機進度，尚未同步雲端。'}</p>${wrong.length?`<div class="result-mistakes"><h2>下次再認識這些字</h2><div>${wrong.map(a=>{const k=kana.find(k=>k.id===a.id);return `<button data-kana="${k.id}"><span lang="ja">${k.symbol}</span><small>${k.romaji}</small></button>`;}).join('')}</div></div>`:'<p class="success-note">這次沒有錯題。換個範圍，再挑戰一次吧。</p>'}<div class="result-actions">${wrong.length?'<button class="primary" data-action="retry">只練這次錯題 →</button>':''}<button class="secondary" data-action="finish">回到學習</button><button class="text-button" data-action="export">匯出進度 ↗</button></div></section>`;
+ return `<section class="result-panel"><span class="eyebrow">おつかれさま / 這次練習完成了</span><h1>${s.correct===s.total?'每一題，都認出來了。':'每一次想起來，都是進步。'}</h1><div class="result-score"><strong>${s.correct} / ${s.total}</strong><span>答對題數</span></div><p>本次正確率 <b>${s.percent}%</b>，實際作答 ${s.answered} 題。</p>${['daily','makeup'].includes(qz.context)?`<div class="quest-result" role="status"><strong>${qz.context==='daily'?'每日任務':'補簽 '+qz.targetDay}</strong><p>${escape(qz.completing?'等待雲端確認…':qz.completion?.message||'10 題已完成，等待簽到確認。')}</p>${qz.completion?.ok?`<p>${qz.context==='makeup'?`實際扣除 ${qz.completion.cost||0} 寶石。`:''}${qz.completion.reward>0?`獲得 ${qz.completion.reward} 寶石。`:''}</p>`:qz.completing?'':'<button class="secondary" data-action="quest-retry">重新確認簽到</button>'}</div>`:''}<p class="result-storage">${state.user?'雲端儲存狀態請以上方提示為準；有待傳或錯誤不代表已儲存。':'本次作答已加入本機進度，尚未同步雲端。'}</p>${wrong.length?`<div class="result-mistakes"><h2>下次再認識這些字</h2><div>${wrong.map(a=>{const k=kana.find(k=>k.id===a.id);return `<button data-kana="${k.id}"><span lang="ja">${k.symbol}</span><small>${k.romaji}</small></button>`;}).join('')}</div></div>`:'<p class="success-note">這次沒有錯題。可以複習，或明確選擇下一步。</p>'}<div class="result-actions">${qz.courseRow!=null&&rowComplete(state.progress,qz.courseRow)&&qz.courseRow<9?`<button class="primary" data-action="course-next">下一行：${hiraganaRows[qz.courseRow+1].cards.map(k=>k.symbol).join('')} →</button>`:''}${wrong.length?`<button class="primary" data-action="retry">${qz.courseRow!=null?'再練這一行・10 題 →':'只練這次錯題 →'}</button>`:''}<button class="secondary" data-action="finish">回到學習</button><button class="text-button" data-action="export">匯出進度 ↗</button></div></section>`;
  }
  const q=qz.questions[qz.index],a=qz.answers[qz.index];
  return `<section class="quiz-panel"><div class="quiz-top"><button class="text-button" data-action="quit">← 結束練習</button><span>${qz.context==='daily'?'每日任務':qz.context==='makeup'?'補簽 '+qz.targetDay:'自由練習'}・第 ${qz.index+1} / ${s.total} 題</span><span>已答對 ${s.correct} 題</span></div><div class="progress-track quiz-track"><div style="width:${s.answered/s.total*100}%"></div></div><span class="eyebrow">${q.script==='hiragana'?'HIRAGANA / 平假名':'KATAKANA / 片假名'}</span><h1>這個假名，怎麼讀？</h1><div class="quiz-symbol" lang="ja">${q.symbol}</div><div class="quiz-options">${q.options.map(option=>`<button data-answer="${option}" ${a?'disabled':''} class="${a?(option===q.romaji?'answer-correct':option===a.selected?'answer-wrong':''):''}">${option}</button>`).join('')}</div><div class="quiz-feedback" aria-live="polite">${a?`<strong class="${a.correct?'correct-text':'wrong-text'}">${a.correct?'答對了！':'再記住一次：'} ${q.symbol} → ${q.romaji}</strong><button class="text-button" data-speak="${q.id}" aria-label="聆聽這題發音">${icon.speaker} 聽發音</button><button class="primary" data-action="next">${qz.index===s.total-1?'查看結果':'下一題'} <span>→</span></button>`:'<p>選出正確讀音。先想一想，再作答。</p>'}</div></section>`;
@@ -208,10 +219,12 @@ document.addEventListener('click',event=>{
  if(button.dataset.annotation){updatePreferences({annotation:button.dataset.annotation});return;}
  if(button.dataset.tab==='more'){state.moreOpen=!state.moreOpen;render();return;}
  if(button.dataset.tab){state.moreOpen=false;if(state.quiz && !confirm('離開會結束本次練習；已作答紀錄會保留。'))return;state.tab=button.dataset.tab;state.quiz=null;render();return;}
+ if(button.hasAttribute('data-course-row')){const row=Number(button.dataset.courseRow);if(row<=currentRow(state.progress)){state.courseRow=row;render();}return;}
  if(button.dataset.script){state.script=button.dataset.script;render();return;}
  if(button.dataset.group){state.group=button.dataset.group;render();return;}
  if(button.dataset.kana){card(button.dataset.kana);return;}
  if(button.hasAttribute('data-question-speak')){const q=state.quiz?.context==='placement'?state.quiz.questions[state.quiz.index]:null;if(q?.kind==='phrase')speak(q.symbol);return;}
+ if(button.dataset.word){speak(hiraganaRows.flatMap(r=>r.cards).find(k=>k.id===button.dataset.word).word);return;}
  if(button.dataset.speak){speak(kana.find(k=>k.id===button.dataset.speak).symbol);return;}
  if(button.dataset.phrase){speak(phrases[Number(button.dataset.phrase)].jp);return;}
  if(button.hasAttribute('data-answer')){
@@ -223,7 +236,7 @@ document.addEventListener('click',event=>{
  switch(button.dataset.action){
  case 'romaji':updatePreferences({showReading:!state.preferences.showReading});break;
  case 'shop-makeup':state.tab='daily';render();$('.makeup').open=true;$('#makeup-date').focus({preventScroll:true});break;
- case 'review':state.review=true;state.tab='basic';render();break;
+ case 'review':state.review=true;state.tab='kana';render();break;
  case 'all':state.review=false;render();break;
  case 'practice':startQuiz(pool());break;
  case 'exam':startQuiz(kana,20);break;
@@ -232,11 +245,14 @@ document.addEventListener('click',event=>{
  case 'makeup':startDaily('makeup');break;
  case 'quest-retry':completeQuest();break;
  case 'placement-save':saveAssessment();break;
+ case 'beginner-start':state.courseRow=0;state.tab='basic';dismissIntro();render();break;
+ case 'course-practice':startCourse();break;
+ case 'course-next':if(rowComplete(state.progress,state.quiz.courseRow)&&state.quiz.courseRow<9){state.courseRow=state.quiz.courseRow+1;state.quiz=null;state.tab='basic';render();}break;
  case 'onboarding-skip':dismissIntro();render();break;
  case 'placement':state.quiz=null;state.onboarding=true;render();break;
  case 'placement-start':dismissIntro();state.quiz={questions:placementQuestions.map(q=>({...q,options:[...q.options]})),index:0,answers:[],context:'placement'};render();$('#main').focus({preventScroll:true});break;
  case 'celebration-close':state.celebration=null;render();break;
- case 'retry':{const ids=state.quiz.answers.filter(a=>!a.correct).map(a=>a.id);startQuiz(kana.filter(k=>ids.includes(k.id)),ids.length);break;}
+ case 'retry':{if(state.quiz.courseRow!=null){startCourse();break;}const ids=state.quiz.answers.filter(a=>!a.correct).map(a=>a.id);startQuiz(kana.filter(k=>ids.includes(k.id)),ids.length);break;}
  case 'finish':if(state.quiz?.completing||state.quiz?.saving){notify('請等候雲端確認完成。');break;}state.quiz=null;state.tab='basic';render();break;
  case 'quit':if(state.quiz?.completing){notify('請等候雲端確認完成。');break;}if(confirm('結束這次練習？未完成 10 題不簽到、不扣寶石。一般假名作答紀錄會保留。')){state.quiz=null;render();}break;
  case 'close':$('#kana-dialog').close();break;
