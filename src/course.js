@@ -13,8 +13,9 @@ const examples = [
  ['らくだ','駱駝'],['りす','松鼠'],['るす','不在家'],['れい','零'],['ろく','六'],
  ['わに','鱷魚'],['みずを のむ','喝水'],['ほん','書'],
 ];
+const exampleReadings = 'ame,inu,umi,eki,oni,kasa,ki,kutsu,ke,koma,sakana,shio,sushi,semi,sora,tako,chizu,tsuki,te,tori,nasu,niku,nuno,neko,nori,hana,hi,fune,heya,hoshi,mame,mimi,mushi,me,momo,yama,yuki,yoru,rakuda,risu,rusu,rei,roku,wani,mizu o nomu,hon'.split(',');
 const basic = kana.filter(k=>k.script==='hiragana'&&k.group==='basic').map((k,i)=>({
- ...k,word:examples[i][0],meaning:examples[i][1],
+ ...k,word:examples[i][0],meaning:examples[i][1],wordRomaji:exampleReadings[i],
  note:k.symbol==='を'?'「を」是助詞，通常讀 o（表記 wo）；例句不是以 を 開頭，先認字即可。':k.symbol==='ん'?'「ん」是鼻音，通常不放在單字開頭；在「ほん」的結尾認識它。':`用「${examples[i][0]}」的第一個假名記住「${k.symbol}」；這是例字聯想，不是字源。`,
 }));
 export function rowComplete(progress,index){return hiraganaRows[index].cards.every(k=>progress[k.id]?.attempts>0&&progress[k.id]?.correct>0&&progress[k.id]?.lastCorrect===true);}

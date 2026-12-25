@@ -16,6 +16,7 @@ try{
  assert.equal(await page.locator('.course-kana').count(),5);
  assert.deepEqual(await page.locator('.course-kana .kana-character').allTextContents(),[...'あいうえお']);
  for(const word of ['あめ','いぬ','うみ','えき','おに'])assert.ok((await page.locator('#hiragana-course').textContent()).includes(word));
+ assert.deepEqual(await page.locator('.course-word-reading').allTextContents(),['ame','inu','umi','eki','oni']);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.screenshot({path:evidence+'course-row0-mobile.png',fullPage:true,animations:'disabled'});
  await page.locator('[data-action=course-practice]').click();
@@ -34,7 +35,7 @@ try{
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.locator('[data-tab=more]').click();await page.locator('[data-tab=settings]').click();
  await page.getByRole('switch',{name:'標註讀音'}).click();
- await page.locator('[data-tab=basic]').click();assert.equal(await page.locator('.course-kana .kana-romaji').count(),0);
+ await page.locator('[data-tab=basic]').click();assert.equal(await page.locator('.course-kana .kana-romaji').count(),0);assert.equal(await page.locator('.course-word-reading').count(),0);
  await page.locator('[data-tab=more]').click();await page.locator('[data-tab=settings]').click();
  await page.getByRole('switch',{name:'標註讀音'}).click();await page.locator('[data-annotation=kana]').click();
  await page.locator('[data-tab=basic]').click();assert.equal(await page.locator('.course-kana .kana-romaji').first().textContent(),'あ');

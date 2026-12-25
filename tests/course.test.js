@@ -12,6 +12,10 @@ test('beginner course covers 46 hiragana in ordered mnemonic rows including hone
  assert.equal(course.hiraganaRows[1].cards.map(k=>k.symbol).join(''),'かきくけこ');
  for(const k of cards){assert.equal(k.script,'hiragana');assert.ok(k.word&&k.meaning&&k.note);if(!['を','ん'].includes(k.symbol))assert.ok(k.word.startsWith(k.symbol));}
  assert.equal(cards[0].word,'あめ');assert.equal(cards[0].meaning,'雨');
+ assert.deepEqual(cards.slice(0,5).map(k=>k.wordRomaji),['ame','inu','umi','eki','oni']);
+ assert.ok(cards.every(k=>typeof k.wordRomaji==='string'&&/^[a-z ]+$/.test(k.wordRomaji)));
+ assert.equal(cards.find(k=>k.symbol==='を').wordRomaji,'mizu o nomu');
+ assert.equal(cards.find(k=>k.symbol==='ん').wordRomaji,'hon');
  assert.match(cards.find(k=>k.symbol==='を').note,/助詞.*o/);
  assert.match(cards.find(k=>k.symbol==='ん').note,/開頭/);
 });
