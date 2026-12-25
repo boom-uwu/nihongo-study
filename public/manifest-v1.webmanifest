@@ -1,6 +1,6 @@
 {
-  "name": "日和・日語自習室",
-  "short_name": "日和・日語自習室",
+  "name": "日和",
+  "short_name": "日和",
   "start_url": "/nihongo-study/",
   "scope": "/nihongo-study/",
   "display": "browser",

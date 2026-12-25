@@ -6,6 +6,7 @@ const root = new URL('../', import.meta.url);
 const html = readFileSync(new URL('index.html', root), 'utf8');
 
 test('home-screen metadata uses versioned riceball assets under the Pages subpath without renaming the app', () => {
+  assert.match(html, /<meta name="apple-mobile-web-app-title" content="日和">/);
   assert.match(html, /<title>日和・日語自習室<\/title>/);
   assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\/nihongo-study\/icons\/riceball-v1-180.png">/);
   assert.match(html, /<link rel="icon" type="image\/png" sizes="32x32" href="\/nihongo-study\/icons\/riceball-v1-32.png">/);
@@ -14,8 +15,8 @@ test('home-screen metadata uses versioned riceball assets under the Pages subpat
 
 test('manifest references complete opaque square riceball PNGs without adding standalone or offline behavior', () => {
   const manifest = JSON.parse(readFileSync(new URL('public/manifest-v1.webmanifest', root), 'utf8'));
-  assert.equal(manifest.name, '日和・日語自習室');
-  assert.equal(manifest.short_name, '日和・日語自習室');
+  assert.equal(manifest.name, '日和');
+  assert.equal(manifest.short_name, '日和');
   assert.equal(manifest.start_url, '/nihongo-study/');
   assert.equal(manifest.scope, '/nihongo-study/');
   assert.equal(manifest.display, 'browser');

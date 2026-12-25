@@ -12,6 +12,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base, { waitUntil: 'networkidle' });
   assert.equal(await page.title(), '日和・日語自習室');
+  assert.equal(await page.locator('meta[name=apple-mobile-web-app-title]').getAttribute('content'), '日和');
   const metadata = await page.evaluate(() => Object.fromEntries(['apple-touch-icon', 'icon', 'manifest'].map(rel => [rel, document.querySelector(`link[rel="${rel}"]`)?.href])));
   const origin = new URL(base).origin;
   assert.equal(metadata['apple-touch-icon'], `${origin}/nihongo-study/icons/riceball-v1-180.png`);
@@ -20,8 +21,8 @@ try {
   const response = await page.request.get(metadata.manifest);
   assert.equal(response.status(), 200);
   const manifest = await response.json();
-  assert.equal(manifest.name, '日和・日語自習室');
-  assert.equal(manifest.short_name, '日和・日語自習室');
+  assert.equal(manifest.name, '日和');
+  assert.equal(manifest.short_name, '日和');
   assert.equal(manifest.display, 'browser');
   const images = [];
   for (const size of [32, 180, 192, 512]) {
