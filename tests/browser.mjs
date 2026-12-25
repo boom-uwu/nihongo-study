@@ -2,6 +2,7 @@ import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { kana } from '../src/kana.js';
+import { placementQuestions } from '../src/placement.js';
 const evidence = new URL('../evidence/', import.meta.url).pathname;
 await mkdir(evidence, {recursive:true});
 const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -36,6 +37,7 @@ await page.locator('[data-tab=basic]').click();
 await page.locator('[data-action=placement]').click();
 await page.locator('[data-action=placement-start]').click();
 for(let i=0;i<10;i++) {
+ assert.equal(await page.locator('[data-question-speak]').count(),placementQuestions[i].kind==='phrase'?1:0);
  await page.locator('[data-answer]').first().click();
  await page.locator('[data-action=next]').click();
 }
