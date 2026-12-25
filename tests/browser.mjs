@@ -45,7 +45,8 @@ for(let i=0;i<10;i++) {
 await page.getByText('這是起點建議，不是 JLPT 程度認證。',{exact:true}).waitFor();
 await page.locator('[data-action=finish]').click();
 assert.match(await page.locator('#stats').textContent(),/累積作答\s*0/);
-await page.getByRole('heading',{name:'今天，和日文碰個面。'}).waitFor();
+await page.getByRole('heading',{name:'每日 10 題'}).waitFor();
+assert.equal(await page.locator('main .daily-board').count(),0);
 assert.equal(await page.locator('.course-kana').count(),5);
 await page.locator('[data-tab=kana]').first().click();
 assert.equal(await page.locator('.chart-kana').count(),104);
@@ -103,8 +104,8 @@ function offset(n){const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDat
 export function createCloud(emit){
  const initial={version:1,startDay:offset(-8),days:Object.fromEntries([-7,-6,-5,-2,-1].map(n=>[offset(n),true])),gems:100,totalRewards:1,makeupCount:0,lastMakeupDay:''};
  let game=structuredClone(initial),mode='success',prefs=defaultPreferences();
- const update=()=>emit({user:{uid:'ui-contract-only',displayName:'UI harness'},ready:true,vocabularyReady:true,status:'saved',message:'UI contract harness only',gameReady:true,game,placement:null,preferences:prefs,preferencesReady:true});
- window.questHarness={calls:[],mode:value=>{mode=value},reset:()=>{game=structuredClone(initial);update()},empty:()=>{game={...initial,days:{},gems:0,totalRewards:0};update()},offset};
+ const update=()=>emit({user:{uid:'ui-contract-only',displayName:'UI harness'},ready:true,vocabularyReady:true,status:'saved',message:'UI contract harness only',gameReady:true,game,avatar:{version:1,kind:'preset',value:'fox'},avatarReady:true,placement:null,preferences:prefs,preferencesReady:true});
+ window.questHarness={change:emit,calls:[],mode:value=>{mode=value},reset:()=>{game=structuredClone(initial);update()},empty:()=>{game={...initial,days:{},gems:0,totalRewards:0};update()},offset};
  return {init:update,saveVocabulary:async()=>({ok:true}),save:async()=>true,networkChanged(){},login(){},logout(){},savePlacement:async()=>({ok:true,message:'assessment saved in harness'}),savePreferences:async value=>{prefs=value;update();return {ok:true,message:'settings saved in harness'}},completeDay:async(targetDay,answered,operationMode)=>{
  window.questHarness.calls.push({targetDay,answered,mode:operationMode});
  if(mode==='failure')return {ok:false,message:'UI fixture failure: no check-in'};
@@ -115,6 +116,17 @@ export function createCloud(emit){
 `}));
 await quest.goto(process.env.APP_URL||'http://localhost:5173');
 assert.equal(await quest.locator('.celebration-overlay').count(),0);
+assert.equal(await quest.locator('.rail-streak strong').textContent(),'2');
+assert.equal(await quest.locator('.rail-gems strong').textContent(),'100');
+assert.equal(await quest.locator('.rail-profile [data-avatar-kind=fox]').count(),1);
+assert.match(await quest.locator('.rail-profile').textContent(),/UI harness/);
+assert.equal(await quest.locator('.daily-progress-label').textContent(),'0 / 10');
+await quest.evaluate(()=>window.questHarness.change({gameReady:false}));
+assert.equal(await quest.locator('.rail-gems strong').textContent(),'—');
+await quest.evaluate(()=>{window.questHarness.reset();window.questHarness.change({status:'error'});});
+assert.equal(await quest.locator('.rail-streak strong').textContent(),'—');
+await quest.evaluate(()=>window.questHarness.reset());
+await quest.screenshot({path:evidence+'account-fixture-desktop.png',animations:'disabled'});
 // Account navigation contract only; this fixture is not Google authentication.
 for (const width of [1100,390]) {
  await quest.setViewportSize({width,height:900});
@@ -133,9 +145,13 @@ quest.on('dialog',dialog=>dialog.accept());
 const answerQuestions=async(count)=>{for(let i=0;i<count;i++){const symbol=await quest.locator('.quiz-symbol').textContent(),word=vocabulary.find(w=>w.symbol===symbol);if(word){assert.ok([...symbol].every(c=>'あいうえお'.includes(c)));assert.equal(await quest.locator('.vocabulary-romaji').textContent(),word.romaji);assert.equal(await quest.locator('[data-question-speak]').count(),1);}else{assert.ok('あいうえお'.includes(symbol),'daily/makeup kana must stay on row0');assert.equal(await quest.locator('[data-speak], [data-question-speak]').count(),0);assert.ok((await quest.locator('[data-answer]').allTextContents()).every(o=>['a','i','u','e','o'].includes(o)));}const correct=word?.meaning||kana.find(k=>k.symbol===symbol).romaji;const wrong=(await quest.locator('[data-answer]').allTextContents()).find(s=>s.trim()!==correct).trim();await quest.locator('[data-answer]').filter({hasText:new RegExp('^'+wrong+'$')}).click();await quest.locator('[data-action=next]').click();}};
 await quest.locator('[data-action=daily]').click();
 await answerQuestions(9);
+assert.equal(await quest.locator('.daily-progress-label').textContent(),'9 / 10');
+assert.ok(await quest.locator('[data-action=view-profile]').isDisabled());
+assert.ok(await quest.locator('.right-rail [data-tab=daily]').isDisabled());
 await quest.locator('[data-action=quit]').click();
 assert.equal(await quest.evaluate(()=>window.questHarness.calls.length),0);
 assert.equal(await quest.locator('.celebration-overlay').count(),0);
+await quest.locator('.right-rail [data-tab=daily]').click();
 await quest.locator('.makeup summary').click();
 await quest.locator('#makeup-date').fill(await quest.evaluate(()=>window.questHarness.offset(-4)));
 await quest.locator('[data-action=makeup]').click();
@@ -158,6 +174,10 @@ await quest.screenshot({path:evidence+'daily-celebration.png',animations:'disabl
 await quest.locator('[data-action=celebration-close]').click();
 await quest.locator('[data-action=finish]').click();
 assert.equal(await quest.locator('[data-action=daily]').isDisabled(),true);
+assert.equal(await quest.locator('.daily-progress-label').textContent(),'10 / 10');
+assert.equal(await quest.locator('.rail-streak strong').textContent(),'3');
+assert.equal(await quest.locator('.rail-gems strong').textContent(),'200');
+await quest.locator('.right-rail [data-tab=daily]').click();
 await quest.locator('.makeup summary').click();
 await quest.locator('#makeup-date').fill(await quest.evaluate(()=>window.questHarness.offset(-4)));
 await quest.locator('[data-action=makeup]').click();
@@ -188,6 +208,25 @@ await quest.getByText('UI fixture confirmed',{exact:true}).waitFor();
 assert.equal(await quest.locator('.celebration-overlay').count(),0);
 await quest.locator('[data-action=finish]').click();
 await quest.evaluate(()=>window.questHarness.reset());
+// Current-row daily contract also exercises a genuine 3 kana + 7 vocabulary task.
+const beforeYa=Object.fromEntries(kana.filter(k=>k.script==='hiragana'&&k.group==='basic'&&k.row<7).map(k=>[k.id,{attempts:1,correct:1,lastCorrect:true,lastReviewed:1}]));
+await quest.evaluate(progress=>{window.questHarness.change({reset:true,user:{uid:'ui-contract-only',displayName:'UI harness'},progress});window.questHarness.reset();},beforeYa);
+assert.match(await quest.locator('.rail-daily').textContent(),/やゆよ.*3 題假名.*7 題單字/);
+await quest.locator('[data-action=daily]').click();
+let dailyKana=0,dailyWords=0;
+for(let i=0;i<10;i++){
+ const symbol=await quest.locator('.quiz-symbol').textContent();const wordQuestion=await quest.locator('.vocabulary-quiz').count();
+ const correct=wordQuestion?vocabulary.find(w=>w.symbol===symbol).meaning:kana.find(k=>k.symbol===symbol).romaji;
+ if(wordQuestion)dailyWords++;else{dailyKana++;assert.ok('やゆよ'.includes(symbol));}
+ await quest.locator('[data-answer]').filter({hasText:new RegExp('^'+correct+'$')}).click();
+ assert.equal(await quest.locator('.daily-progress-label').textContent(),`${i+1} / 10`);
+ await quest.locator('[data-action=next]').click();
+}
+await quest.getByText('UI fixture confirmed',{exact:true}).waitFor();assert.equal(dailyKana,3);assert.equal(dailyWords,7);
+assert.equal(await quest.evaluate(()=>window.questHarness.calls.at(-1).answered),10);
+if(await quest.locator('[data-action=celebration-close]').count())await quest.locator('[data-action=celebration-close]').click();
+await quest.locator('[data-action=finish]').click();
+await quest.evaluate(()=>{window.questHarness.change({reset:true,user:{uid:'ui-contract-only'},progress:{}});window.questHarness.reset();});
 await quest.clock.install({time:new Date()});
 await quest.locator('[data-action=daily]').click();
 await answerQuestions(9);

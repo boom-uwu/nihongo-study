@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {railState} from '../src/right-rail.js';
+import {createGame,completePractice} from '../src/game.js';
+const today='2026-12-26';const base={user:{uid:'isolated',displayName:'小禾'},gameReady:true,status:'saved',game:createGame('2026-12-24'),quiz:null};
+test('guest, loading, errors and offline never invent stats',()=>{for(const change of [{user:null},{gameReady:false},{status:'error'},{game:null}]){const r=railState({...base,...change},today,true);assert.equal(r.streak,'—');assert.equal(r.gems,'—');assert.equal(r.completed,false);}assert.equal(railState(base,today,false).gems,'—');});
+test('confirmed gameView streak and gems, not quiz wins',()=>{let game=base.game;for(const targetDay of ['2026-12-24','2026-12-25',today])game=completePractice(game,{today:targetDay,targetDay,answered:10}).game;const r=railState({...base,game},today,true);assert.equal(r.streak,3);assert.equal(r.gems,100);assert.equal(r.progress,10);assert.equal(r.completed,true);});
+test('daily answers only count for active current Taiwan day; normal/makeup/old day do not',()=>{for(const context of ['course','general','makeup'])assert.equal(railState({...base,quiz:{context,targetDay:today,answers:[{},{}]}},today,true).progress,0);assert.equal(railState({...base,quiz:{context:'daily',targetDay:today,answers:[{},{},{}]}},today,true).progress,3);assert.equal(railState({...base,quiz:{context:'daily',targetDay:'2026-12-25',answers:[{}]}},today,true).progress,0);});

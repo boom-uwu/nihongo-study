@@ -32,7 +32,7 @@ try {
   await page.locator('[data-tab=basic]').click();
   assert.equal(await profile.getAttribute('aria-current'), null);
   for (const tab of ['basic','kana','daily','advanced','exam','shop']) {
-   await page.locator(`.sidebar [data-tab=${tab}]`).click();
+   await page.locator(`${tab==='daily'?'.right-rail':'.sidebar'} [data-tab=${tab}]`).click();
    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${tab} fits ${width}`);
    assert.equal(await page.locator('.intro .eyebrow').count(), 0, 'no decorative page eyebrows');
    if (tab === 'basic') await page.screenshot({ path: `${evidence}/learning-${width}.png`, animations: 'disabled', fullPage: false });

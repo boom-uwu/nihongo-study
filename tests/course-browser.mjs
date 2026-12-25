@@ -12,8 +12,9 @@ try{
  await page.route('**/cloud-config.json',r=>r.fulfill({status:404,body:'local test only'}));
  await page.goto(process.env.APP_URL||'http://127.0.0.1:5175');
  await page.locator('[data-action=beginner-start]').click({timeout:4000});
- assert.match(await page.locator('.placement-banner').textContent(),/選用.*不影響平假名課程/);
- assert.match(await page.locator('.daily-copy').textContent(),/あいうえお.*10 題/);
+ assert.match(await page.locator('.course-tools').textContent(),/選用.*程度探索/);
+ assert.equal(await page.locator('main .placement-banner,main .daily-board').count(),0);
+ assert.match(await page.locator('.rail-daily').textContent(),/每日 10 題.*あいうえお.*5 題假名.*5 題單字/);
  assert.equal(await page.locator('.course-kana').count(),5);
  assert.deepEqual(await page.locator('.course-kana .kana-character').allTextContents(),[...'あいうえお']);
  assert.equal(await page.locator('.course-word, .course-word-reading, [data-word]').count(),0);
