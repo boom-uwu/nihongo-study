@@ -1,9 +1,10 @@
 import { isAuthorized, cloudFields, validProgress, acceptSnapshot } from './progress.js';
 import * as gameCore from './game.js';
+import {createAvatarStore} from './cloud-avatar.js';
 import {createGameStore} from './cloud-game.js';
 
 export function createCloud(onChange) {
-  let auth, db, authApi, fs, user=null, unsubscribe=()=>{}, pending=0, epoch=0, gameStore=null;
+  let auth, db, authApi, fs, user=null, unsubscribe=()=>{}, pending=0, epoch=0, gameStore=null, avatarStore=null;
   let status='loading', message='正在檢查雲端設定', ready=false, remoteConfirmed=false, failure='';
   const emit = extra => onChange({user,status,message,ready,pending,...extra});
   function updateStatus() {
@@ -29,7 +30,7 @@ export function createCloud(onChange) {
       // Memory-only Firestore cache: do not leave another account's persistent SDK cache behind.
       a.onAuthStateChanged(auth, async next => {
         const current=++epoch;
-        unsubscribe();unsubscribe=()=>{};gameStore?.stop();gameStore=null;user=null;pending=0;ready=false;remoteConfirmed=false;failure='';
+        unsubscribe();unsubscribe=()=>{};gameStore?.stop();gameStore=null;avatarStore?.stop();avatarStore=null;user=null;pending=0;ready=false;remoteConfirmed=false;failure='';
         if(next && !isAuthorized(next)) {
           status='error';message='此帳號沒有使用權限，請使用指定且已驗證的 Google 帳號。';emit({reset:true,game:null,gameReady:false,placement:null,preferences:null,preferencesReady:false});
           await a.signOut(auth);return;
@@ -38,6 +39,7 @@ export function createCloud(onChange) {
         user=next;status='loading';message='登入成功・正在讀取個人進度';emit({reset:true,game:null,gameReady:false,placement:null,preferences:null,preferencesReady:false});
         gameStore=createGameStore({fs:f,db,uid:user.uid,gameCore,today:()=>gameCore.dayKey(),emit:change=>{if(current===epoch)emit(change);}});
         gameStore.start();
+        avatarStore=createAvatarStore({fs:f,db,uid:user.uid,emit:change=>{if(current===epoch)emit(change);}});avatarStore.start();
         unsubscribe=f.onSnapshot(f.collection(db,'users',user.uid,'progress'),{includeMetadataChanges:true}, snapshot => {
           if(current!==epoch)return;
           if(!acceptSnapshot(ready, snapshot.metadata)) {updateStatus();return;}
@@ -57,6 +59,7 @@ export function createCloud(onChange) {
   }
   return {
     init,
+    saveAvatar:async value=>{const current=epoch;const result=await avatarStore?.save(value);return current===epoch&&result?result:{ok:false,message:'帳號已切換，頭像尚未確認。'};},
     completeDay:(targetDay,answered,mode='daily')=>accountOperation('completeDay',targetDay,answered,mode),
     savePlacement:result=>accountOperation('savePlacement',result),
     savePreferences:result=>accountOperation('savePreferences',result),

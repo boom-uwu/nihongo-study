@@ -66,6 +66,19 @@ service cloud.firestore {
     && request.resource.data.theme in ['dark','light','system'] && request.resource.data.annotation in ['romaji','kana']
     && request.resource.data.updatedAt==request.time;
   }
+  match /users/{uid}/profile/avatar {
+   allow get: if owner(uid);
+   allow create, update: if owner(uid)
+    && request.resource.data.keys().hasAll(['version','kind','value','updatedAt'])
+    && request.resource.data.keys().hasOnly(['version','kind','value','updatedAt'])
+    && request.resource.data.version is int && request.resource.data.version == 1
+    && request.resource.data.kind is string && request.resource.data.value is string
+    && request.resource.data.updatedAt == request.time
+    && ((request.resource.data.kind == 'preset'
+      && request.resource.data.value in ['riceball','cat','rabbit','fox','pudding','cloud'])
+     || (request.resource.data.kind == 'photo' && request.resource.data.value.size() <= 136559
+      && request.resource.data.value.matches('^data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+={0,2}$')));
+  }
   match /users/{uid}/progress/{characterId} {
    allow read: if owner(uid);
    allow create: if owner(uid) && valid()
