@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {navigationIcon} from '../src/nav-icons.js';
+test('all real sidebar destinations have original recognizable vector icons',()=>{for(const name of ['basic','kana','daily','advanced','exam','shop','profile','more']){const svg=navigationIcon(name);assert.match(svg,/<svg/);assert.match(svg,/viewBox="0 0 32 32"/);assert.match(svg,/aria-hidden="true"/);assert.doesNotMatch(svg,/https?:|<image|onload|onclick/);}assert.throws(()=>navigationIcon('missing'));});

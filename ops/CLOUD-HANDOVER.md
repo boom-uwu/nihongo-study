@@ -13,7 +13,7 @@
 
 ## 進度安全
 
-Firestore 僅開放 users/{本人uid}/progress/{characterId}，需指定 owner email 且 email_verified=true。欄位固定 attempts/correct/lastCorrect/lastReviewed，整數計數需符合每次一次作答遞增；禁止任意計數覆寫。無公開房源、LINE/FB或其他正式資料。
+Firestore僅開放指定owner email且email_verified=true的本人uid資料：`users/{本人uid}/progress/{characterId}`保留固定attempts/correct/lastCorrect/lastReviewed，整數計數須符合每次一次作答遞增；另有`meta/game`、`meta/placement`、`meta/preferences`供簽到／寶石、程度探索與偏好同步。禁止跨uid及任意資料覆寫；詳見`DAILY-DARK-HANDOVER.md`。無公開房源、LINE/FB或其他正式資料。
 
 已驗收：Firestore emulator owner讀寫/list、陌生/未驗證/匿名拒絕、跨uid拒絕、額外欄位拒絕、任意計數跳增拒絕；兩個獨立SDK context並行作答且realtime listener一致。正式規則release已讀回並逐字比對本機；公開匿名Firestore HTTP403。
 

@@ -1,7 +1,9 @@
 import { isAuthorized, cloudFields, validProgress, acceptSnapshot } from './progress.js';
+import * as gameCore from './game.js';
+import {createGameStore} from './cloud-game.js';
 
 export function createCloud(onChange) {
-  let auth, db, authApi, fs, user=null, unsubscribe=()=>{}, pending=0, epoch=0;
+  let auth, db, authApi, fs, user=null, unsubscribe=()=>{}, pending=0, epoch=0, gameStore=null;
   let status='loading', message='正在檢查雲端設定', ready=false, remoteConfirmed=false, failure='';
   const emit = extra => onChange({user,status,message,ready,pending,...extra});
   function updateStatus() {
@@ -20,18 +22,22 @@ export function createCloud(onChange) {
       if(!['apiKey','authDomain','projectId','appId'].every(k=>typeof config[k]==='string' && config[k].length)) throw new Error('雲端設定格式不完整');
       const [app, a, f]=await Promise.all([import('firebase/app'),import('firebase/auth'),import('firebase/firestore')]);
       authApi=a;fs=f;
+      if(import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS==='true')Object.assign(config,{projectId:'demo-nihongo-rules',apiKey:'demo-api-key',authDomain:'localhost'});
       const firebase=app.initializeApp(config);
       auth=a.getAuth(firebase);db=f.getFirestore(firebase);
+      if(import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS==='true'){a.connectAuthEmulator(auth,'http://127.0.0.1:19099',{disableWarnings:true});f.connectFirestoreEmulator(db,'127.0.0.1',18087);}
       // Memory-only Firestore cache: do not leave another account's persistent SDK cache behind.
       a.onAuthStateChanged(auth, async next => {
         const current=++epoch;
-        unsubscribe();unsubscribe=()=>{};user=null;pending=0;ready=false;remoteConfirmed=false;failure='';
+        unsubscribe();unsubscribe=()=>{};gameStore?.stop();gameStore=null;user=null;pending=0;ready=false;remoteConfirmed=false;failure='';
         if(next && !isAuthorized(next)) {
-          status='error';message='此帳號沒有使用權限，請使用指定且已驗證的 Google 帳號。';emit({reset:true});
+          status='error';message='此帳號沒有使用權限，請使用指定且已驗證的 Google 帳號。';emit({reset:true,game:null,gameReady:false,placement:null,preferences:null,preferencesReady:false});
           await a.signOut(auth);return;
         }
-        if(!next) {status='local';message='訪客模式・只存於此瀏覽器，尚未同步雲端';emit({reset:true});return;}
-        user=next;status='loading';message='登入成功・正在讀取個人進度';emit({reset:true});
+        if(!next) {status='local';message='訪客模式・只存於此瀏覽器，尚未同步雲端';emit({reset:true,game:null,gameReady:false,placement:null,preferences:null,preferencesReady:false});return;}
+        user=next;status='loading';message='登入成功・正在讀取個人進度';emit({reset:true,game:null,gameReady:false,placement:null,preferences:null,preferencesReady:false});
+        gameStore=createGameStore({fs:f,db,uid:user.uid,gameCore,today:()=>gameCore.dayKey(),emit:change=>{if(current===epoch)emit(change);}});
+        gameStore.start();
         unsubscribe=f.onSnapshot(f.collection(db,'users',user.uid,'progress'),{includeMetadataChanges:true}, snapshot => {
           if(current!==epoch)return;
           if(!acceptSnapshot(ready, snapshot.metadata)) {updateStatus();return;}
@@ -42,8 +48,18 @@ export function createCloud(onChange) {
       }, error=>{status='error';message=`登入狀態讀取失敗 (${error.code})`;emit();});
     } catch(error) {status='unavailable';message=`${error.message}；可先使用訪客練習。`;emit();}
   }
+  async function accountOperation(method,...args){
+    if(!user||!gameStore)return{ok:false,message:'請先登入指定帳號。'};
+    const current=epoch;pending++;failure='';updateStatus();
+    try{const result=await gameStore[method](...args);if(current!==epoch)return{ok:false,message:'帳號已切換，請重新確認。'};if(!result.ok)failure=result.message;return result;}
+    catch(e){failure='操作尚未確認，請確認網路後重試。';return{ok:false,message:failure};}
+    finally{if(current===epoch){pending--;updateStatus();}}
+  }
   return {
     init,
+    completeDay:(targetDay,answered,mode='daily')=>accountOperation('completeDay',targetDay,answered,mode),
+    savePlacement:result=>accountOperation('savePlacement',result),
+    savePreferences:result=>accountOperation('savePreferences',result),
     async login() {
       if(!auth) {status='unavailable';message='雲端尚未就緒，請重新載入或先使用訪客練習。';emit();return;}
       try {
@@ -68,6 +84,6 @@ export function createCloud(onChange) {
       } catch(error) {if(current===epoch)failure=`儲存失敗 (${error.code || 'network'})。此題未確認存入雲端；請匯出備份。`;return false;}
       finally {if(current===epoch){pending--;updateStatus();}}
     },
-    networkChanged() {if(user)updateStatus();else emit();},
+    networkChanged() {if(user){if(navigator.onLine)gameStore?.start();updateStatus();}else emit();},
   };
 }

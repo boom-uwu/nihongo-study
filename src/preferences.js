@@ -1,0 +1,2 @@
+export const defaultPreferences=()=>({version:1,soundEffects:true,animations:true,encouragement:true,theme:'dark',showReading:true,annotation:'romaji'});
+export function validatePreferences(p){if(!p||p.version!==1||!['dark','light','system'].includes(p.theme)||!['romaji','kana'].includes(p.annotation)||!['soundEffects','animations','encouragement','showReading'].every(k=>typeof p[k]==='boolean'))throw Error('偏好設定格式不正確');return Object.fromEntries(Object.keys(defaultPreferences()).map(k=>[k,p[k]]));}
