@@ -49,6 +49,9 @@ try {
   await page.screenshot({path:`${dir}/desktop-${width}.png`,animations:'disabled'});
  }
  const ids=await page.locator('[id]').evaluateAll(es=>es.map(e=>e.id));assert.equal(ids.length,new Set(ids).size);
+ assert.equal(await page.locator('.cloud-state').count(),1);
+ assert.ok(await page.locator(`${width<=760?'.brand-row':'.topbar'} .account-area > .cloud-state`).isVisible(),'single guest badge stays next to account');
+ assert.equal(await page.locator('.status-message .cloud-state').count(),0);
  assert.equal(await page.locator('.account-area').count(),1);assert.equal(await page.locator('.account-button').count(),1);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await page.close();
  }

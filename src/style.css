@@ -54,11 +54,12 @@
 /* One account group, shared between desktop topbar and mobile brand row. */
 .brand-row{display:contents}
 @media(max-width:760px){
+ .status-message.mobile-confirmed{display:none}
  .brand-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
  .brand-row .brand{flex-shrink:0}
  .brand-row .account-area{width:auto;justify-content:flex-end;gap:8px;min-width:0}
- .status-message.mobile-confirmed{display:none}
- .status-message .cloud-state{display:inline-flex;margin-right:8px}
+ .brand-row .cloud-state{display:flex;white-space:nowrap}
+ .brand-row .account-button{white-space:nowrap}
  .topbar{display:none}
 }
 

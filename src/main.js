@@ -220,9 +220,7 @@ function positionMore(){
 function positionAccount(){
  const account=$('.account-area');
  if(!account)return;
- const status=$('.cloud-state');
  (innerWidth<=760?$('.brand-row'):$('.topbar')).append(account);
- if(status)(innerWidth<=760?$('.status-message'):account).prepend(status);
 }
 function render(){
  applyPreferences();
