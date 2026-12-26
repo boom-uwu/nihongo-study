@@ -10,7 +10,7 @@ test('dayKey uses Taiwan calendar midnight, not host timezone', () => {
 });
 
 const practice = (game, today, targetDay = today, answered = 10) =>
-  core.completePractice(game, { today, targetDay, answered });
+  core.completePractice(game, { today, targetDay, answered, mode: targetDay < today ? 'makeup' : 'daily' });
 
 test('daily practice is immutable, idempotent, and awards at 3/6/9 days', () => {
   let game = core.createGame('2026-01-01');
@@ -20,11 +20,11 @@ test('daily practice is immutable, idempotent, and awards at 3/6/9 days', () => 
     const result = practice(game, date);
     assert.deepEqual(game, before);
     assert.equal(result.changed, true);
-    assert.equal(result.reward, i % 3 === 0 ? 100 : 0);
+    assert.equal(result.reward, i % 3 === 0 ? 120 : 20);
     assert.equal(result.cost, 0);
     game = result.game;
     assert.equal(game.totalRewards, Math.floor(i / 3));
-    assert.equal(game.gems, 100 * Math.floor(i / 3));
+    assert.equal(game.gems, 100 * Math.floor(i / 3) + 20 * i);
     const duplicate = practice(game, date);
     assert.deepEqual(duplicate, { game, changed: false, reward: 0, cost: 0 });
   }
@@ -40,7 +40,7 @@ test('makeup costs 50, can select any historical gap, and is once per Taiwan day
   const initial = completed(['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-10']);
   const first = practice(initial, '2026-01-20', '2026-01-08');
   assert.equal(first.cost, 50);
-  assert.equal(first.game.gems, 50);
+  assert.equal(first.game.gems, 130);
   assert.equal(first.game.makeupCount, 1);
   assert.equal(first.game.lastMakeupDay, '2026-01-20');
   assert.equal(first.game.days['2026-01-20'], undefined);
@@ -48,7 +48,7 @@ test('makeup costs 50, can select any historical gap, and is once per Taiwan day
   const normal = practice(first.game, '2026-01-20');
   assert.equal(normal.game.days['2026-01-20'], true);
   const next = practice(normal.game, '2026-01-21', '2026-01-04');
-  assert.equal(next.game.gems, 0);
+  assert.equal(next.game.gems, 100);
   assert.equal(next.game.makeupCount, 2);
   assert.deepEqual(practice(next.game, '2026-01-21', '2026-01-04'), {
     game: next.game, changed: false, reward: 0, cost: 0,
@@ -68,11 +68,11 @@ test('bridging rewarded historical runs does not double-award either segment', (
   const result = practice(game, '2026-01-08', '2026-01-04');
   assert.equal(result.reward, 0);
   assert.equal(result.game.totalRewards, 2);
-  assert.equal(result.game.gems, 150);
+  assert.equal(result.game.gems, 270);
   const earns = practice(completed(['2026-01-01', '2026-01-02', '2026-01-03',
     '2026-01-05', '2026-01-06']), '2026-01-07', '2026-01-04');
   assert.equal(earns.reward, 100);
-  assert.equal(earns.game.gems, 150);
+  assert.equal(earns.game.gems, 250);
 });
 
 test('Gregorian inputs and exercise size are validated before even duplicate requests', () => {
@@ -153,14 +153,14 @@ test('month, year, Gregorian century leap rules, and DST boundaries retain conti
 test('transaction retry re-evaluates latest state without duplicate reward or makeup charge', () => {
   const base = completed(['2026-01-01', '2026-01-02']);
   const firstAttempt = practice(base, '2026-01-03');
-  assert.equal(practice(base, '2026-01-03').reward, 100);
+  assert.equal(practice(base, '2026-01-03').reward, 120);
   const retry = practice(firstAttempt.game, '2026-01-03');
   assert.equal(retry.reward, 0);
-  assert.equal(retry.game.gems, 100);
+  assert.equal(retry.game.gems, 160);
   const normal = practice(firstAttempt.game, '2026-01-06');
   const makeup = practice(normal.game, '2026-01-06', '2026-01-04');
   assert.equal(makeup.game.days['2026-01-06'], true);
-  assert.equal(makeup.game.gems, 50);
+  assert.equal(makeup.game.gems, 130);
   const makeupRetry = practice(makeup.game, '2026-01-06', '2026-01-04');
   assert.equal(makeupRetry.changed, false);
   assert.equal(makeupRetry.cost, 0);
@@ -174,18 +174,18 @@ test('makeup requires all ten answers even with sufficient gems and leaves froze
   Object.freeze(game);
   for (const answered of [9, undefined, 10.1, '10']) {
     assert.throws(() => core.completePractice(game, {
-      today: '2026-01-06', targetDay: '2026-01-04', answered,
+      today: '2026-01-06', targetDay: '2026-01-04', answered, mode: 'makeup',
     }), chineseError);
   }
   const result = practice(game, '2026-01-06', '2026-01-04');
-  assert.equal(game.gems, 100);
-  assert.equal(result.game.gems, 50);
+  assert.equal(game.gems, 160);
+  assert.equal(result.game.gems, 110);
   assert.notEqual(result.game.days, game.days);
 });
 
 test('createGame creates the exact empty serializable contract', () => {
   assert.deepEqual(core.createGame('2024-02-29'), {
     version: 1, startDay: '2024-02-29', days: {}, totalRewards: 0,
-    gems: 0, makeupCount: 0, lastMakeupDay: '',
+    gems: 0, makeupCount: 0, lastMakeupDay: '', dailyRewards: 0,
   });
 });

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as core from '../src/game.js';
 import {gameDocument,placementDocument,validatePlacement,createGameStore} from '../src/cloud-game.js';
 test('preferences save is owner-scoped and refuses invalid and offline writes',async()=>{
  let online=true;const writes=[];const store=createGameStore({uid:'u',db:{},fs:{doc:(_d,p)=>p,serverTimestamp:()=>99,setDoc:async(p,v)=>writes.push([p,v])},gameCore:{},today:()=> '2026-12-25',emit:()=>{},isOnline:()=>online});
@@ -17,7 +18,7 @@ test('game store commits only through owner transaction and refuses offline and 
  const records=new Map(),listeners=new Map(),events=[];let online=true;
  const snapshot=ref=>({exists:()=>records.has(ref),data:()=>records.get(ref),metadata:{fromCache:false,hasPendingWrites:false}});
  const fs={doc:(_db,path)=>path,serverTimestamp:()=>123,onSnapshot:(ref,_opt,callback)=>{listeners.set(ref,callback);callback(snapshot(ref));return()=>listeners.delete(ref);},runTransaction:async(_db,fn)=>{const writes=[];const result=await fn({get:async ref=>snapshot(ref),set:(ref,value)=>writes.push([ref,value])});for(const [ref,v]of writes){records.set(ref,v);listeners.get(ref)?.(snapshot(ref));}return result;},setDoc:async(ref,value)=>{records.set(ref,value);listeners.get(ref)?.(snapshot(ref));}};
- const core={createGame:day=>({version:1,startDay:day,days:{},totalRewards:0,gems:0,makeupCount:0,lastMakeupDay:''}),completePractice:(game,{today,targetDay,answered})=>{if(answered<10)throw Error('尚未完成10題');if(game.days[targetDay])return{game,changed:false,reward:0,cost:0};return{game:{...game,days:{...game.days,[targetDay]:true}},changed:true,reward:0,cost:0};}};
+
  const store=createGameStore({fs,db:{},uid:'owner',gameCore:core,today:()=> '2026-12-25',emit:e=>events.push(e),isOnline:()=>online});
  await store.start();assert.equal(events.at(-1).gameReady,true);
  assert.equal((await store.completeDay('2026-12-25',9)).ok,false);

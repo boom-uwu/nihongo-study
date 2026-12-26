@@ -27,10 +27,13 @@ function runs(days) {
 
 export function completePractice(game, options) {
   if (!plain(options)) throw new Error('請提供完整的練習資料。');
-  const { today, targetDay, answered } = options;
+  const { today, targetDay, answered, mode = 'daily' } = options;
   checkDay(today);
   checkDay(targetDay);
   validateGame(game, today);
+  if (!['daily', 'makeup'].includes(mode)) throw new Error('練習類型不正確。');
+  if (mode === 'daily' && targetDay !== today) throw new Error('日期已切換，這次不會扣寶石。請重新開始今日練習，或自行選擇補簽。');
+  if (mode === 'makeup' && targetDay >= today) throw new Error('補簽只能選擇過去漏簽的日期。');
   if (!Number.isSafeInteger(answered) || answered < 10) throw new Error('請先完成至少 10 題練習，才能簽到或補簽。');
   if (targetDay > today) throw new Error('不能簽到未來的日期。');
   if (targetDay < game.startDay) throw new Error('不能補簽首次使用之前的日期。');
@@ -41,9 +44,10 @@ export function completePractice(game, options) {
   if (makeup && game.gems < cost) throw new Error('寶石不足，補簽需要 50 顆寶石。');
   const days = { ...game.days, [targetDay]: true };
   const totalRewards = runs(days).lengths.reduce((sum, length) => sum + Math.floor(length / 3), 0);
-  const reward = 100 * (totalRewards - game.totalRewards);
+  const dailyRewards = ('dailyRewards' in game ? game.dailyRewards : 0) + Number(!makeup);
+  const reward = 100 * (totalRewards - game.totalRewards) + (makeup ? 0 : 20);
   return {
-    game: { ...game, days, totalRewards, gems: game.gems + reward - cost,
+    game: { ...game, days, totalRewards, dailyRewards, gems: game.gems + reward - cost,
       makeupCount: game.makeupCount + Number(makeup),
       lastMakeupDay: makeup ? today : game.lastMakeupDay },
     changed: true, reward, cost,
@@ -65,6 +69,9 @@ function checkDay(day) {
 function validateGame(game, today) {
   const invalid = () => { throw new Error('遊戲紀錄格式或寶石餘額不一致，請重新載入或聯絡管理員。'); };
   if (!plain(game) || game.version !== 1 || !plain(game.days)) invalid();
+  const keys = ['version', 'startDay', 'days', 'totalRewards', 'gems', 'makeupCount', 'lastMakeupDay'];
+  if (!keys.every(key => Object.hasOwn(game, key))
+      || Object.keys(game).some(key => ![...keys, 'dailyRewards'].includes(key))) invalid();
   checkDay(game.startDay);
   if (game.startDay > today) invalid();
   const { dates, lengths } = runs(game.days);
@@ -73,9 +80,11 @@ function validateGame(game, today) {
     if (game.days[day] !== true || day < game.startDay || day > today) invalid();
   }
   const entitled = lengths.reduce((sum, length) => sum + Math.floor(length / 3), 0);
+  const dailyRewards = 'dailyRewards' in game ? game.dailyRewards : 0;
   if (!natural(game.totalRewards) || game.totalRewards !== entitled
       || !natural(game.makeupCount) || game.makeupCount > dates.length
-      || !natural(game.gems) || game.gems !== 100 * entitled - 50 * game.makeupCount) invalid();
+      || !natural(dailyRewards) || dailyRewards > dates.length - game.makeupCount
+      || !natural(game.gems) || game.gems !== 100 * entitled + 20 * dailyRewards - 50 * game.makeupCount) invalid();
   if (game.makeupCount === 0) {
     if (game.lastMakeupDay !== '') invalid();
   } else {
@@ -100,5 +109,5 @@ export function gameView(game, today) {
 
 export function createGame(startDay) {
   checkDay(startDay);
-  return { version: 1, startDay, days: {}, totalRewards: 0, gems: 0, makeupCount: 0, lastMakeupDay: '' };
+  return { version: 1, startDay, days: {}, totalRewards: 0, gems: 0, makeupCount: 0, lastMakeupDay: '', dailyRewards: 0 };
 }

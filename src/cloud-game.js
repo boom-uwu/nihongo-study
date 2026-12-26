@@ -7,7 +7,10 @@ export function validatePlacement(value){
  return {version:1,total:10,score:value.score,recommendation:value.recommendation};
 }
 const gameKeys=['version','startDay','days','totalRewards','gems','makeupCount','lastMakeupDay'];
-const gameData=data=>Object.fromEntries(gameKeys.map(k=>[k,data[k]]));
+const gameData=data=>{
+ if(Object.keys(data).some(k=>![...gameKeys,'dailyRewards','lastCompletedDay','updatedAt'].includes(k)))throw Error('遊戲紀錄格式錯誤');
+ return Object.fromEntries([...gameKeys,...(Object.hasOwn(data,'dailyRewards')?['dailyRewards']:[])].map(k=>[k,data[k]]));
+};
 export function createGameStore({fs,db,uid,gameCore,today,emit,isOnline=()=>navigator.onLine}){
  const ref=fs.doc(db,gameDocument(uid)),pRef=fs.doc(db,placementDocument(uid)),prefRef=fs.doc(db,ownerPath(uid,'preferences'));
  let alive=true,started=false,ready=false,game=null,placement=null,preferences=null,preferencesReady=false,error='',busy=false;const subscriptions=[];
@@ -25,7 +28,8 @@ export function createGameStore({fs,db,uid,gameCore,today,emit,isOnline=()=>navi
    subscriptions.push(fs.onSnapshot(pRef,{includeMetadataChanges:true},s=>{if(!alive||s.metadata.fromCache)return;try{placement=s.exists()?validatePlacement(s.data()):null;}catch{placement=null;}publish();},()=>{}));
    subscriptions.push(fs.onSnapshot(ref,{includeMetadataChanges:true},s=>{
     if(!alive||s.metadata.fromCache||s.metadata.hasPendingWrites)return;
-    game=s.exists()?gameData(s.data()):null;ready=!!game;error='';publish();
+    try{game=s.exists()?gameData(s.data()):null;if(game)gameCore.gameView(game,today());ready=!!game;error='';}
+    catch{game=null;ready=false;error='遊戲紀錄格式或寶石餘額不一致，請重新載入或聯絡管理員。';}publish();
    },e=>{ready=false;error=`每日任務讀取失敗 (${e.code||'network'})`;publish();}));
   },
   stop(){alive=false;subscriptions.forEach(stop=>stop());},
@@ -44,15 +48,23 @@ export function createGameStore({fs,db,uid,gameCore,today,emit,isOnline=()=>navi
    if(busy)return{ok:false,message:'正在儲存這次練習，請稍候。'};
    busy=true;
    try{
-    const result=await fs.runTransaction(db,async tx=>{
+    const commit=()=>fs.runTransaction(db,async tx=>{
      const snapshot=await tx.get(ref);if(!snapshot.exists())throw Error('尚未建立每日任務資料');
      const currentDay=today();
      if(!['daily','makeup'].includes(mode))throw Error('練習類型不正確');
      if(mode==='daily'&&targetDay!==currentDay)throw Error('日期已切換，這次不會扣寶石。請重新開始今日練習，或自行選擇補簽。');
      if(mode==='makeup'&&targetDay>=currentDay)throw Error('補簽只能選擇過去漏簽的日期。');
-     const result=gameCore.completePractice(gameData(snapshot.data()),{today:currentDay,targetDay,answered});
+     const result=gameCore.completePractice(gameData(snapshot.data()),{today:currentDay,targetDay,answered,mode});
      if(result.changed)tx.set(ref,{...result.game,lastCompletedDay:targetDay,updatedAt:fs.serverTimestamp()});return result;
     });
+    let result;
+    try{result=await commit();}
+    catch(e){
+     // A competing device can commit before rules evaluate our stale write.
+     // Retry once from a new server transaction; never infer success from an error.
+     if(!['permission-denied','aborted'].includes(e.code))throw e;
+     result=await commit();
+    }
     if(!alive)return{ok:false,message:'帳號已切換，請重新確認原帳號紀錄。'};
     return{ok:true,...result,message:result.changed?(result.cost?'補簽完成，已扣除50寶石。':'每日練習完成，已簽到。'):'這個日期已完成，沒有重複扣款或發獎。'};
    }catch(e){return{ok:false,message:e.message||'簽到尚未確認，請確認網路後重試。'};}
