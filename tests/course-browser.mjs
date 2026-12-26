@@ -1,3 +1,4 @@
+import {expandNavigation} from './navigation-helper.mjs';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { vocabulary } from '../src/vocabulary.js';
@@ -35,10 +36,10 @@ try{
  await page.locator('[data-course-row="0"]').click();
  assert.deepEqual(await page.locator('.course-kana .kana-character').allTextContents(),[...'あいうえお']);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await page.locator('[data-tab=more]').click();await page.locator('[data-tab=settings]').click();
+ await expandNavigation(page);await page.locator('[data-tab=more]').click();await page.locator('[data-tab=settings]').click();
  await page.getByRole('switch',{name:'標註讀音'}).click();
  await page.locator('[data-tab=basic]').click();assert.equal(await page.locator('.course-kana .kana-romaji').count(),0);assert.equal(await page.locator('.course-word-reading').count(),0);
- await page.locator('[data-tab=more]').click();await page.locator('[data-tab=settings]').click();
+ await expandNavigation(page);await page.locator('[data-tab=more]').click();await page.locator('[data-tab=settings]').click();
  await page.getByRole('switch',{name:'標註讀音'}).click();await page.locator('[data-annotation=kana]').click();
  await page.locator('[data-tab=basic]').click();assert.equal(await page.locator('.course-kana .kana-romaji').first().textContent(),'あ');
  const returning=await browser.newPage();

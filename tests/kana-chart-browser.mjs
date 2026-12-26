@@ -1,3 +1,4 @@
+import {expandNavigation} from './navigation-helper.mjs';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { kana } from '../src/kana.js';
@@ -79,7 +80,7 @@ try {
  await page.locator('[data-tab=basic]').click();
  assert.deepEqual(await page.locator('.course-kana .kana-character').allTextContents(),[...'あいうえお']);
  assert.match(await page.locator('#stats').textContent(),/累積作答\s*0/);
- await page.locator('[data-tab=more]').click();await page.locator('[data-tab=settings]').click();
+ await expandNavigation(page);await page.locator('[data-tab=more]').click();await page.locator('[data-tab=settings]').click();
  await page.locator('[data-annotation=kana]').click();await page.locator('[data-tab=kana]').first().click();await page.locator('button[data-script=katakana]').click();
  assert.equal(await page.locator('[data-chart-kana=katakana-a] .kana-romaji').textContent(),'あ');
  await page.setViewportSize({width:320,height:720});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

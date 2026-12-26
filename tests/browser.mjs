@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import {expandNavigation} from './navigation-helper.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { vocabulary } from '../src/vocabulary.js';
@@ -73,8 +74,7 @@ await page.locator('[data-action=review]').click();
 assert.equal(await page.locator('[data-kana]').count(),1);
 await page.reload();
 assert.match(await page.locator('#stats').textContent(),/90%/);
-await page.locator('[data-tab=advanced]').click();
-await page.getByRole('heading',{name:'把假名，放進生活裡。'}).waitFor();
+assert.equal(await page.locator('.sidebar [data-tab=advanced]').count(),0,'travel nav removed; placement phrase questions above remain');
 await page.locator('[data-tab=exam]').click();
 await page.getByText('日檢題庫尚未提供',{exact:true}).waitFor();
 await page.setViewportSize({width:390,height:844});
@@ -91,7 +91,7 @@ assert.equal(await page.locator('[data-section=contracted] .chart-kana').count()
 await page.context().setOffline(true);
 await page.getByText('離線模式',{exact:false}).first().waitFor();
 assert.deepEqual(errors,[]);
-await writeFile(evidence+'browser-results.json',JSON.stringify({passed:true,checks:['onboarding skipped through UI and remembered','ten original placement answers do not affect kana progress','settings motion/theme/real kana annotation','guest shop disabled','104 total per script with 46 basic','25 voiced','33 contracted','reading toggle','chart click no modal','10 real answers score 9/10','double answer disabled','mistake review actual counts','local cache survives reload','travel lessons','JLPT limitation','mobile no horizontal overflow','offline status'],pageErrors:errors},null,2));
+await writeFile(evidence+'browser-results.json',JSON.stringify({passed:true,checks:['onboarding skipped through UI and remembered','ten original placement answers do not affect kana progress','settings motion/theme/real kana annotation','guest shop disabled','104 total per script with 46 basic','25 voiced','33 contracted','reading toggle','chart click no modal','10 real answers score 9/10','double answer disabled','mistake review actual counts','local cache survives reload','travel navigation removed; placement phrases retained','JLPT limitation','mobile no horizontal overflow','offline status'],pageErrors:errors},null,2));
 // Isolated cloud-contract UI harness, NOT a real Google/Firebase login.
 const quest=await browser.newPage({viewport:{width:1100,height:900}});
 quest.on('pageerror',e=>errors.push(e.message));
@@ -132,7 +132,7 @@ for (const width of [1100,390]) {
  await quest.setViewportSize({width,height:900});
  const profile=quest.locator('.sidebar-profile [data-tab=profile]');
  assert.equal(await quest.locator('[data-tab=profile]').count(),1);
- await profile.click();
+ await expandNavigation(quest);await profile.click();
  await quest.getByRole('heading',{name:'我的學習小檔案'}).waitFor();
  assert.equal(await profile.getAttribute('aria-current'),'page');
  assert.match(await quest.locator('main').textContent(),/個人帳號・UI harness/);

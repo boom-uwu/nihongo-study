@@ -1,3 +1,4 @@
+import {expandNavigation} from './navigation-helper.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -24,17 +25,18 @@ try{
  }
  assert.equal(await page.locator('.daily-progress-label').textContent(),'0 / 10');assert.ok(await page.locator('.right-rail [data-action=daily]').isDisabled());
  assert.equal(await page.locator('main .daily-board').count(),0);
- await page.setViewportSize({width:1440,height:1000});await page.locator('.sidebar [data-tab=more]').click();
+ await page.setViewportSize({width:1440,height:1000});await expandNavigation(page);await page.locator('.sidebar [data-tab=more]').click();
  const menuGeometry=await page.evaluate(()=>{const a=document.querySelector('.sidebar [data-tab=more]').getBoundingClientRect(),b=document.querySelector('.more-popover [data-tab=settings]').getBoundingClientRect();return {more:a.y+a.height/2,settings:b.y+b.height/2,left:b.x,right:a.right};});
  assert.ok(Math.abs(menuGeometry.more-menuGeometry.settings)<=1,'Settings first-row center aligns with More');assert.ok(menuGeometry.left>menuGeometry.right);
  assert.deepEqual(await page.locator('.more-popover button').allTextContents(),['設置','幫助','匯出學習進度 JSON ↗','Google 登入']);
  await page.screenshot({path:`${dir}/more-aligned-desktop.png`,animations:'disabled'});
  await page.keyboard.press('Escape');assert.equal(await page.locator('.more-popover').count(),0);
- await page.locator('.sidebar [data-tab=more]').click();await page.locator('h1').first().click();assert.equal(await page.locator('.more-popover').count(),0);
+ await expandNavigation(page);await page.locator('.sidebar [data-tab=more]').click();await page.locator('h1').first().click();assert.equal(await page.locator('.more-popover').count(),0);
  const geometry=[];
  for(const width of [320,390,768,1024,1280,1440]){
   await page.setViewportSize({width,height:900});
-  for(const tab of ['basic','kana','advanced','exam','shop']){
+  await expandNavigation(page);
+  for(const tab of ['basic','kana','exam','shop']){
    await page.locator(`.sidebar [data-tab=${tab}]`).click();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${tab} fits ${width}`);
    const ids=await page.locator('[id]').evaluateAll(es=>es.map(e=>e.id));assert.equal(ids.length,new Set(ids).size,'IDs stay unique');
@@ -45,7 +47,7 @@ try{
   else assert.ok(g.rail.y+g.rail.height<=g.main.y+1,'compact rail precedes main');
   if(width<=390){assert.ok(g.rail.height<=320,'phone rail stays compact');assert.equal(await page.locator('#stats').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);}
   await page.screenshot({path:`${dir}/learning-${width}.png`,animations:'disabled',fullPage:true});
-  if(width<=390){await page.locator('.sidebar [data-tab=more]').click();assert.ok(await page.locator('.more-popover').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));await page.screenshot({path:`${dir}/more-mobile-${width}.png`,animations:'disabled',fullPage:true});const download=page.waitForEvent('download');await page.locator('.more-popover [data-action=export]').click();assert.match((await download).suggestedFilename(),/^nihongo-progress-.*\.json$/);await page.keyboard.press('Escape');}
+  if(width<=390){await expandNavigation(page);await page.locator('.sidebar [data-tab=more]').click();assert.ok(await page.locator('.more-popover').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));await page.screenshot({path:`${dir}/more-mobile-${width}.png`,animations:'disabled',fullPage:true});const download=page.waitForEvent('download');await page.locator('.more-popover [data-action=export]').click();assert.match((await download).suggestedFilename(),/^nihongo-progress-.*\.json$/);await page.keyboard.press('Escape');}
  }
  await page.locator('[data-action=view-profile]').click();await page.getByRole('heading',{name:'我的學習小檔案'}).waitFor();assert.equal(await page.locator('main .daily-board').count(),0);
  await page.locator('.right-rail [data-tab=daily]').click();assert.equal(await page.locator('#makeup-date').count(),1);await page.locator('.makeup summary').click();assert.ok(await page.locator('#makeup-date').isVisible());
@@ -56,7 +58,7 @@ try{
  page.once('dialog',d=>d.accept());await page.locator('[data-action=quit]').click();
  await page.setViewportSize({width:1280,height:480});await page.evaluate(()=>scrollTo(0,0));
  assert.ok(await page.locator('.right-rail').evaluate(el=>el.getBoundingClientRect().height<=innerHeight-40));
- await page.locator('.right-rail [data-tab=daily]').click();await page.locator('.sidebar [data-tab=more]').click();
+ await page.locator('.right-rail [data-tab=daily]').click();await expandNavigation(page);await page.locator('.sidebar [data-tab=more]').click();
  const shortMenu=await page.locator('.more-popover').boundingBox();assert.ok(shortMenu.y>=0&&shortMenu.y+shortMenu.height<=480);assert.ok(shortMenu.x+shortMenu.width<=1280,'short desktop menu remains inside horizontal viewport');
  await page.screenshot({path:`${dir}/short-desktop.png`,animations:'disabled'});
  await page.keyboard.press('Escape');
