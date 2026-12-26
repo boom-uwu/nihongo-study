@@ -31,7 +31,7 @@ export function answerQuiz(quiz, selected) {
   if (quiz.answers.length > quiz.index || quiz.index >= quiz.questions.length) return quiz;
   const q = quiz.questions[quiz.index];
   if (!q.options.includes(selected)) return quiz;
-  return {...quiz, answers:[...quiz.answers, {id:q.id, kind:q.kind||'kana', selected, correct:selected === (q.kind==='vocabulary'?q.meaning:q.romaji)}]};
+  return {...quiz, answers:[...quiz.answers, {id:q.id, kind:q.kind||'kana', selected, correct:selected === (q.kind==='stage'?q.answer:q.kind==='vocabulary'?q.meaning:q.romaji)}]};
 }
 export function selectQuiz(quiz, selected) {
   if (!quiz || quiz.answers.length > quiz.index || quiz.index >= quiz.questions.length || !quiz.questions[quiz.index].options.includes(selected)) return quiz;

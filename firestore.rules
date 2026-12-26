@@ -94,6 +94,21 @@ service cloud.firestore {
     && request.resource.data.encountered == true
     && request.resource.data.updatedAt == request.time;
   }
+  // Stage1 only: a confirmed linear unit count, separate from kana/game/vocabulary.
+  match /users/{uid}/learning/stage1 {
+   allow get: if owner(uid);
+   allow create,update: if owner(uid)
+    && request.resource.data.keys().hasAll(['version','completed','updatedAt'])
+    && request.resource.data.keys().hasOnly(['version','completed','updatedAt'])
+    && request.resource.data.version is int && request.resource.data.version==1
+    && request.resource.data.completed is int
+    && request.resource.data.completed>=1 && request.resource.data.completed<=10
+    && request.resource.data.updatedAt==request.time
+    && ((!exists(/databases/$(database)/documents/users/$(uid)/learning/stage1)
+      && request.resource.data.completed==1)
+     || (exists(/databases/$(database)/documents/users/$(uid)/learning/stage1)
+      && request.resource.data.completed==resource.data.completed+1));
+  }
   match /users/{uid}/progress/{characterId} {
    allow read: if owner(uid);
    allow create: if owner(uid) && valid()
