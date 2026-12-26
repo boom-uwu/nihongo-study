@@ -63,10 +63,13 @@ try {
    else{await page.locator('[data-question-speak]').click();assert.equal((await page.evaluate(()=>window.spoken)).at(-1),symbol);}
    const before=await snapshot();
    const options=page.locator('[data-answer]'),count=await options.count();
+   const firstValue=await options.first().getAttribute('data-answer'),lastValue=await options.last().getAttribute('data-answer');
    await options.first().click();await options.last().click();
    const correct=isWord?vocabulary.find(w=>w.symbol===symbol).meaning:scenario==='placement'?placementQuestions[i].romaji:kana.find(k=>k.symbol===symbol).romaji;
    await page.locator('[data-answer]').filter({hasText:new RegExp('^'+correct.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$')}).click();
-   assert.deepEqual(await snapshot(),before,'select/reselect has zero grading, storage, cloud, counters, new-word or audio side effects');
+   const expectedSpeech=JSON.parse(before.spoken);
+   if(kind==='kana')for(const value of [firstValue,lastValue,correct]){const script=/[\u30a0-\u30ff]/u.test(symbol)?'katakana':'hiragana';const k=kana.find(k=>k.script===script&&k.romaji===value);expectedSpeech.push(value==='wo'?(script==='katakana'?'オ':'お'):k.symbol);}
+   assert.deepEqual(await snapshot(),{...before,spoken:JSON.stringify(expectedSpeech)},'selection only adds chosen-option Japanese speech, with zero grading/storage/cloud/counter/new-word/FX changes');
    assert.equal(await page.locator('[data-answer]:enabled').count(),count);
    assert.equal(await page.locator('[data-answer][aria-pressed=true]').count(),1);
    assert.equal(await page.locator('.answer-selected').count(),1);

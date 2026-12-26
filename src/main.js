@@ -10,6 +10,7 @@ import { createQuiz, selectQuiz, checkQuiz, nextQuestion, quizSummary, recordAtt
 import { readCache, writeCache } from './progress.js';
 import { createCloud } from './cloud.js';
 import { japaneseVoice } from './speech.js';
+import { optionSpeech } from './option-speech.js';
 import { dayKey, gameView } from './game.js';
 import { placementQuestions, placementResult, placementLabels } from './placement.js';
 import { defaultPreferences, validatePreferences } from './preferences.js';
@@ -260,7 +261,7 @@ document.addEventListener('click',event=>{
  if(button.dataset.speak){speak(kana.find(k=>k.id===button.dataset.speak).symbol);return;}
  if(button.dataset.phrase){speak(phrases[Number(button.dataset.phrase)].jp);return;}
  if(button.hasAttribute('data-answer')){
-   const before=state.quiz;state.quiz=selectQuiz(before,button.dataset.answer);if(state.quiz!==before)render();return;
+   const before=state.quiz;state.quiz=selectQuiz(before,button.dataset.answer);if(state.quiz!==before){const text=optionSpeech(before.questions[before.index],button.dataset.answer);render();if(text)speak(text);}return;
  }
  if(button.dataset.action==='check'){
    const before=state.quiz;const after=checkQuiz(before);if(after===before)return;
