@@ -20,7 +20,7 @@ try{
    // Answer word questions incorrectly: they cannot taint kana mastery or block the next row.
    const correct=w?.meaning||kana.find(k=>k.symbol===jp).romaji;
    const answer=w?(await page.locator('[data-answer]').allTextContents()).find(o=>o!==correct):correct;
-   await page.locator(`[data-answer="${answer}"]`).click();assert.equal(await page.locator('[data-answer]:enabled').count(),0);await page.locator('[data-action=next]').click();
+   await page.locator(`[data-answer="${answer}"]`).click();await page.locator('[data-action=check]').click();assert.equal(await page.locator('[data-answer]:enabled').count(),0);await page.locator('[data-action=next]').click();
   }
   assert.deepEqual(new Set(seenKana),new Set(row.cards.map(k=>k.id)));assert.equal(new Set(seenWords).size,10-row.cards.length);
   assert.equal(await page.locator('.result-score strong').textContent(),`${row.cards.length} / 10`);

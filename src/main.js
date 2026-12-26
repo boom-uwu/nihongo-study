@@ -6,7 +6,7 @@ import {createAvatarEditor} from './avatar-editor.js';
 import { kana } from './kana.js';
 import { kanaChart, kanaPronunciation } from './kana-chart.js';
 import { hiraganaRows, rowComplete, currentRow, createRowQuiz } from './course.js';
-import { createQuiz, answerQuiz, nextQuestion, quizSummary, recordAttempt, mistakes, progressSummary } from './core.js';
+import { createQuiz, selectQuiz, checkQuiz, nextQuestion, quizSummary, recordAttempt, mistakes, progressSummary } from './core.js';
 import { readCache, writeCache } from './progress.js';
 import { createCloud } from './cloud.js';
 import { japaneseVoice } from './speech.js';
@@ -74,11 +74,14 @@ function streakView(){
  const today=info.today,game=info.game,view=gameView(game,today),streak=view.streak??view.currentStreak??0,next=(Math.floor(streak/3)+1)*3;
  return `<div class="celebration-overlay" role="dialog" aria-modal="true" aria-labelledby="streak-title"><section class="streak-card"><span class="eyebrow">今天的練習，雲端已確認</span><h1 id="streak-title">連續 ${streak} 天！<br>一起走向第 ${next} 天。</h1><div class="warm-scene">${mascot}<span class="warm-flame" aria-hidden="true"></span></div>${info.reward>0?`<p class="earned">◆ 這次實際獲得 ${info.reward} 寶石</p>`:''}<div class="streak-calendar"><div class="week-strip">${dayStrip(game.days,today,shiftedDay(today,-3))}</div><p>明天再來，替小小的學習火苗添一點暖。<br>不求滿分，記得回來就很好。</p></div><button class="primary" data-action="celebration-close">收到，明天見！</button></section></div>`;
 }
+function checkButton(quiz){
+ return `<button class="primary" data-action="check" ${quiz.selected===undefined?'disabled':''}>檢查</button>`;
+}
 function placementView(){
  const quiz=state.quiz,s=quizSummary(quiz);
  if(quiz.index>=10){const result=placementResult(quiz.answers);return `<section class="result-panel placement-result">${mascot}<span class="eyebrow">你的日文小探索完成了</span><h1>${placementLabels[result.recommendation]}</h1><div class="result-score"><strong>${result.score} / 10</strong><span>答對題數</span></div><p>${result.recommendation==='kana-start'?'先從平假名清音開始，每次學一小行。':result.recommendation==='kana-strengthen'?'多練片假名與拗音，把容易混淆的字變成朋友。':'可以試試旅行短句，同時繼續鞏固假名。'}</p><p>這是起點建議，不是 JLPT 程度認證。</p><p class="result-storage">${escape(quiz.storageMessage||'正在儲存結果…')}</p>${quiz.saveFailed?'<button class="secondary" data-action="placement-save">重試儲存結果</button>':''}<button class="primary" data-action="finish">開始我的學習 →</button><button class="text-button" data-action="placement">再探索一次</button></section>`;}
  const q=quiz.questions[quiz.index],a=quiz.answers[quiz.index];
- return `<section class="quiz-panel placement-quiz"><div class="quiz-top"><button class="text-button" data-action="quit">← 離開小探索</button><span>起點探索 ${quiz.index+1} / 10</span><span>不限時</span></div><div class="progress-track"><div style="width:${s.answered*10}%"></div></div><span class="eyebrow">${q.kind==='kana'?'認一認假名':'旅行表達'}</span><h1>${q.prompt}</h1><div class="quiz-symbol ${q.kind==='phrase'?'phrase-symbol':''}" lang="ja">${q.symbol}</div>${q.kind==='phrase'?`<button class="secondary listen" data-question-speak aria-label="聆聽題目日語">${icon.speaker} 聽日文</button>`:''}<div class="quiz-options">${q.options.map(option=>`<button data-answer="${escape(option)}" ${a?'disabled':''} class="${a?(option===q.romaji?'answer-correct':option===a.selected?'answer-wrong':''):''}">${escape(option)}</button>`).join('')}</div><div class="quiz-feedback" aria-live="polite">${a?`<strong>${a.correct?'認出來了！':'一起記住：'} ${q.romaji}</strong><button class="primary" data-action="next">${quiz.index===9?'看看我的起點':'下一題 →'}</button>`:'<p>憑現在的印象選就好，不會影響假名練習紀錄。</p>'}</div></section>`;
+ return `<section class="quiz-panel placement-quiz"><div class="quiz-top"><button class="text-button" data-action="quit">← 離開小探索</button><span>起點探索 ${quiz.index+1} / 10</span><span>不限時</span></div><div class="progress-track"><div style="width:${s.answered*10}%"></div></div><span class="eyebrow">${q.kind==='kana'?'認一認假名':'旅行表達'}</span><h1>${q.prompt}</h1><div class="quiz-symbol ${q.kind==='phrase'?'phrase-symbol':''}" lang="ja">${q.symbol}</div>${q.kind==='phrase'?`<button class="secondary listen" data-question-speak aria-label="聆聽題目日語">${icon.speaker} 聽日文</button>`:''}<div class="quiz-options">${q.options.map(option=>`<button data-answer="${escape(option)}" ${a?'disabled':''} aria-pressed="${option===quiz.selected}" class="${a?(option===q.romaji?'answer-correct':option===a.selected?'answer-wrong':''):option===quiz.selected?'answer-selected':''}">${escape(option)}</button>`).join('')}</div><div class="quiz-feedback" aria-live="polite">${a?`<strong>${a.correct?'認出來了！':'一起記住：'} ${q.romaji}</strong><button class="primary" data-action="next">繼續</button>`:`<p>憑現在的印象選就好，不會影響假名練習紀錄。</p>${checkButton(quiz)}`}</div></section>`;
 }
 async function saveAssessment(){
  const quiz=state.quiz;if(quiz?.context!=='placement'||quiz.answers.length!==10||quiz.saving)return;
@@ -190,7 +193,7 @@ async function saveWord(id){
  render();
 }
 function vocabularyQuizView(quiz,q,a,s){
- return `<section class="quiz-panel vocabulary-quiz"><div class="quiz-top"><button class="text-button" data-action="quit">← 結束練習</button><span>${quiz.context==='daily'?'每日任務':quiz.context==='makeup'?'補簽 '+quiz.targetDay:'行練習'}・第 ${quiz.index+1} / ${s.total} 題</span><span>已答對 ${s.correct} 題</span></div><div class="progress-track quiz-track"><div style="width:${s.answered/s.total*100}%"></div></div>${q.isNew?'<span class="new-word count-label">新單字</span>':''}<h1>這個日語，中文是？</h1><div class="quiz-symbol phrase-symbol" lang="ja">${q.symbol}</div><p class="vocabulary-romaji">${q.romaji}</p><button class="secondary listen" data-question-speak aria-label="聆聽題目日語">${icon.speaker} 聽日文</button><div class="quiz-options">${q.options.map(option=>`<button data-answer="${escape(option)}" ${a?'disabled':''} class="${a?(option===q.meaning?'answer-correct':option===a.selected?'answer-wrong':''):''}">${escape(option)}</button>`).join('')}</div><div class="quiz-feedback" aria-live="polite">${a?`<strong class="${a.correct?'correct-text':'wrong-text'}">${a.correct?'答對了！':'再認識一次：'} ${q.symbol}・${q.romaji} → ${q.meaning}</strong><button class="primary" data-action="next">${quiz.index===9?'查看結果':'下一題'} →</button>`:'<p>選出中文意思。</p>'}</div></section>`;
+ return `<section class="quiz-panel vocabulary-quiz"><div class="quiz-top"><button class="text-button" data-action="quit">← 結束練習</button><span>${quiz.context==='daily'?'每日任務':quiz.context==='makeup'?'補簽 '+quiz.targetDay:'行練習'}・第 ${quiz.index+1} / ${s.total} 題</span><span>已答對 ${s.correct} 題</span></div><div class="progress-track quiz-track"><div style="width:${s.answered/s.total*100}%"></div></div>${q.isNew?'<span class="new-word count-label">新單字</span>':''}<h1>這個日語，中文是？</h1><div class="quiz-symbol phrase-symbol" lang="ja">${q.symbol}</div><p class="vocabulary-romaji">${q.romaji}</p><button class="secondary listen" data-question-speak aria-label="聆聽題目日語">${icon.speaker} 聽日文</button><div class="quiz-options">${q.options.map(option=>`<button data-answer="${escape(option)}" ${a?'disabled':''} aria-pressed="${option===quiz.selected}" class="${a?(option===q.meaning?'answer-correct':option===a.selected?'answer-wrong':''):option===quiz.selected?'answer-selected':''}">${escape(option)}</button>`).join('')}</div><div class="quiz-feedback" aria-live="polite">${a?`<strong class="${a.correct?'correct-text':'wrong-text'}">${a.correct?'答對了！':'再認識一次：'} ${q.symbol}・${q.romaji} → ${q.meaning}</strong><button class="primary" data-action="next">繼續</button>`:`<p>選出中文意思。</p>${checkButton(quiz)}`}</div></section>`;
 }
 function quizView(){
  const qz=state.quiz,s=quizSummary(qz);
@@ -202,7 +205,7 @@ function quizView(){
  }
  const q=qz.questions[qz.index],a=qz.answers[qz.index];
  if(q.kind==='vocabulary')return vocabularyQuizView(qz,q,a,s);
- return `<section class="quiz-panel"><div class="quiz-top"><button class="text-button" data-action="quit">← 結束練習</button><span>${qz.context==='daily'?'每日任務':qz.context==='makeup'?'補簽 '+qz.targetDay:'自由練習'}・第 ${qz.index+1} / ${s.total} 題</span><span>已答對 ${s.correct} 題</span></div><div class="progress-track quiz-track"><div style="width:${s.answered/s.total*100}%"></div></div><span class="eyebrow">${q.script==='hiragana'?'平假名':'片假名'}</span><h1>這個假名，怎麼讀？</h1><div class="quiz-symbol" lang="ja">${q.symbol}</div><div class="quiz-options">${q.options.map(option=>`<button data-answer="${option}" ${a?'disabled':''} class="${a?(option===q.romaji?'answer-correct':option===a.selected?'answer-wrong':''):''}">${option}</button>`).join('')}</div><div class="quiz-feedback" aria-live="polite">${a?`<strong class="${a.correct?'correct-text':'wrong-text'}">${a.correct?'答對了！':'再記住一次：'} ${q.symbol} → ${q.romaji}</strong><button class="text-button" data-speak="${q.id}" aria-label="聆聽這題發音">${icon.speaker} 聽發音</button><button class="primary" data-action="next">${qz.index===s.total-1?'查看結果':'下一題'} <span>→</span></button>`:'<p>選出正確讀音。先想一想，再作答。</p>'}</div></section>`;
+ return `<section class="quiz-panel"><div class="quiz-top"><button class="text-button" data-action="quit">← 結束練習</button><span>${qz.context==='daily'?'每日任務':qz.context==='makeup'?'補簽 '+qz.targetDay:'自由練習'}・第 ${qz.index+1} / ${s.total} 題</span><span>已答對 ${s.correct} 題</span></div><div class="progress-track quiz-track"><div style="width:${s.answered/s.total*100}%"></div></div><span class="eyebrow">${q.script==='hiragana'?'平假名':'片假名'}</span><h1>這個假名，怎麼讀？</h1><div class="quiz-symbol" lang="ja">${q.symbol}</div><div class="quiz-options">${q.options.map(option=>`<button data-answer="${option}" ${a?'disabled':''} aria-pressed="${option===qz.selected}" class="${a?(option===q.romaji?'answer-correct':option===a.selected?'answer-wrong':''):option===qz.selected?'answer-selected':''}">${option}</button>`).join('')}</div><div class="quiz-feedback" aria-live="polite">${a?`<strong class="${a.correct?'correct-text':'wrong-text'}">${a.correct?'答對了！':'再記住一次：'} ${q.symbol} → ${q.romaji}</strong><button class="text-button" data-speak="${q.id}" aria-label="聆聽這題發音">${icon.speaker} 聽發音</button><button class="primary" data-action="next">繼續</button>`:`<p>選出正確讀音。先想一想，再作答。</p>${checkButton(qz)}`}</div></section>`;
 }
 function positionMore(){
  const menu=$('.more-popover'),anchor=$('.sidebar [data-tab="more"]');
@@ -239,7 +242,7 @@ function exportProgress(){
 document.addEventListener('click',event=>{
  if(state.moreOpen&&!event.target.closest('.more-popover,[data-tab=more]')){state.moreOpen=false;$('.more-popover')?.remove();}
  const button=event.target.closest('button');if(!button || button.disabled)return;
- if(event.isTrusted)interactionSound(state.preferences.soundEffects&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ if(event.isTrusted&&!button.hasAttribute('data-answer'))interactionSound(state.preferences.soundEffects&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
  if(button.closest('.right-rail')&&state.quiz){notify('請先完成或結束目前練習。');return;}
  if(button.dataset.avatarAction||button.dataset.avatarPreset){avatarEditor.click(button);return;}
  if(state.quiz?.completing||state.quiz?.saving){notify('請等候雲端確認後再操作。');return;}
@@ -257,7 +260,10 @@ document.addEventListener('click',event=>{
  if(button.dataset.speak){speak(kana.find(k=>k.id===button.dataset.speak).symbol);return;}
  if(button.dataset.phrase){speak(phrases[Number(button.dataset.phrase)].jp);return;}
  if(button.hasAttribute('data-answer')){
-   const before=state.quiz;const after=answerQuiz(before,button.dataset.answer);if(after===before)return;
+   const before=state.quiz;state.quiz=selectQuiz(before,button.dataset.answer);if(state.quiz!==before)render();return;
+ }
+ if(button.dataset.action==='check'){
+   const before=state.quiz;const after=checkQuiz(before);if(after===before)return;
    const answer=after.answers.at(-1);state.quiz=after;
    if(answer.kind==='vocabulary'){
     state.vocabulary=encounterVocabulary(state.vocabulary,answer.id);

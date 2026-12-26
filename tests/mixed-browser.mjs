@@ -27,7 +27,7 @@ try{
   }
   const correct=word?.meaning||kana.find(k=>k.symbol===jp).romaji;
   const chosen=i===5?(await page.locator('[data-answer]').allTextContents()).find(o=>o!==correct):correct;
-  await page.locator(`[data-answer="${chosen}"]`).click();assert.equal(await page.locator('[data-answer]:enabled').count(),0);
+  await page.locator(`[data-answer="${chosen}"]`).click();await page.locator('[data-action=check]').click();assert.equal(await page.locator('[data-answer]:enabled').count(),0);
   if(word){assert.match(await page.locator('.quiz-feedback').textContent(),new RegExp(word.romaji));assert.ok((await page.locator('.quiz-feedback').textContent()).includes(word.meaning));}
   await page.locator('[data-action=next]').click();
  }
@@ -46,7 +46,7 @@ try{
   if(w){second.push(w.id);assert.equal(await page.locator('.new-word').count(),ledger[w.id]?0:1);}
   const correct=w?.meaning||kana.find(k=>k.symbol===jp).romaji;
   const chosen=i===0?(await page.locator('[data-answer]').allTextContents()).find(o=>o!==correct):correct;
-  await page.locator(`[data-answer="${chosen}"]`).click();await page.locator('[data-action=next]').click();
+  await page.locator(`[data-answer="${chosen}"]`).click();await page.locator('[data-action=check]').click();await page.locator('[data-action=next]').click();
  }
  assert.notDeepEqual(second.sort(),words.sort());assert.equal(await page.locator('[data-action=course-next]').count(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

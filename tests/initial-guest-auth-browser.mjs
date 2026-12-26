@@ -58,7 +58,7 @@ async function edit(page,preset='cat'){
 async function startQuiz(page){
  await page.locator('[data-tab="basic"]').click();
  await page.locator('[data-action="course-practice"]').click();
- await page.locator('[data-answer]').first().click();
+ await page.locator('[data-answer]').first().click();await page.locator('[data-action=check]').click();
 
 }
 const owner=uid=>({uid,email:'cscscs62066206@gmail.com',emailVerified:true});

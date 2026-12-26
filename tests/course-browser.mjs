@@ -26,7 +26,7 @@ try{
  const symbol=await page.locator('.quiz-symbol').textContent(),word=vocabulary.find(w=>w.symbol===symbol);
  const options=await page.locator('[data-answer]').allTextContents();
  if(i<5){assert.ok('あいうえお'.includes(symbol));assert.ok(options.every(o=>['a','i','u','e','o'].includes(o)));assert.equal(await page.locator('[data-speak], [data-question-speak]').count(),0);}else{assert.ok(word);assert.equal(await page.locator('.vocabulary-romaji').textContent(),word.romaji);assert.equal(await page.locator('[data-question-speak]').count(),1);}
- await page.locator(`[data-answer="${word?.meaning||kana.find(k=>k.symbol===symbol).romaji}"]`).click();
+ await page.locator(`[data-answer="${word?.meaning||kana.find(k=>k.symbol===symbol).romaji}"]`).click();await page.locator('[data-action=check]').click();
  await page.locator('[data-action=next]').click();
  }
  await page.getByText('10 / 10',{exact:true}).waitFor();
@@ -54,7 +54,7 @@ try{
  await returning.locator('[data-action=course-practice]').click();
  await returning.evaluate(p=>window.courseHarness.progress(p),{});
  assert.ok('かきくけこ'.includes(await returning.locator('.quiz-symbol').textContent()));
- for(let i=0;i<10;i++){const symbol=await returning.locator('.quiz-symbol').textContent();const correct=vocabulary.find(w=>w.symbol===symbol)?.meaning||kana.find(k=>k.symbol===symbol).romaji;const wrong=(await returning.locator('[data-answer]').allTextContents()).find(o=>o!==correct);await returning.locator(`[data-answer="${wrong}"]`).click();await returning.locator('[data-action=next]').click();}
+ for(let i=0;i<10;i++){const symbol=await returning.locator('.quiz-symbol').textContent();const correct=vocabulary.find(w=>w.symbol===symbol)?.meaning||kana.find(k=>k.symbol===symbol).romaji;const wrong=(await returning.locator('[data-answer]').allTextContents()).find(o=>o!==correct);await returning.locator(`[data-answer="${wrong}"]`).click();await returning.locator('[data-action=check]').click();await returning.locator('[data-action=next]').click();}
  assert.equal(await returning.locator('[data-action=retry]').textContent(),'再練這一行・10 題 →');
  await returning.locator('[data-action=retry]').click();assert.ok('かきくけこ'.includes(await returning.locator('.quiz-symbol').textContent()));
  await returning.evaluate(()=>window.courseHarness.reset());
@@ -65,7 +65,7 @@ try{
  assert.match(await returning.locator('#hiragana-course').textContent(),/助詞.*o/);
  assert.match(await returning.locator('#hiragana-course').textContent(),/開頭/);
  await returning.locator('[data-action=course-practice]').click();
- for(let i=0;i<10;i++){const symbol=await returning.locator('.quiz-symbol').textContent();const word=vocabulary.find(w=>w.symbol===symbol);if(i<3){assert.ok('わをん'.includes(symbol));assert.equal(await returning.locator('[data-answer]').count(),3);}else{assert.ok(word);assert.equal(await returning.locator('[data-answer]').count(),4);}await returning.locator(`[data-answer="${word?.meaning||kana.find(k=>k.symbol===symbol).romaji}"]`).click();await returning.locator('[data-action=next]').click();}
+ for(let i=0;i<10;i++){const symbol=await returning.locator('.quiz-symbol').textContent();const word=vocabulary.find(w=>w.symbol===symbol);if(i<3){assert.ok('わをん'.includes(symbol));assert.equal(await returning.locator('[data-answer]').count(),3);}else{assert.ok(word);assert.equal(await returning.locator('[data-answer]').count(),4);}await returning.locator(`[data-answer="${word?.meaning||kana.find(k=>k.symbol===symbol).romaji}"]`).click();await returning.locator('[data-action=check]').click();await returning.locator('[data-action=next]').click();}
  assert.equal(await returning.locator('[data-action=course-next]').count(),0);
  await returning.locator('[data-action=finish]').click();assert.match(await returning.locator('#hiragana-course').textContent(),/46 個平假名清音都練習過了/);
  assert.equal(await returning.locator('.course-kana').count(),3);

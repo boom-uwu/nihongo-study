@@ -49,7 +49,7 @@ try{
  }
  await page.locator('[data-action=view-profile]').click();await page.getByRole('heading',{name:'我的學習小檔案'}).waitFor();assert.equal(await page.locator('main .daily-board').count(),0);
  await page.locator('.right-rail [data-tab=daily]').click();assert.equal(await page.locator('#makeup-date').count(),1);await page.locator('.makeup summary').click();assert.ok(await page.locator('#makeup-date').isVisible());
- await page.locator('.sidebar [data-tab=basic]').click();await page.locator('[data-action=course-practice]').click();await page.locator('[data-answer]').first().click();
+ await page.locator('.sidebar [data-tab=basic]').click();await page.locator('[data-action=course-practice]').click();await page.locator('[data-answer]').first().click();await page.locator('[data-action=check]').click();
  assert.equal(await page.locator('.daily-progress-label').textContent(),'0 / 10','ordinary row answer cannot count daily');
  for(const selector of ['[data-action=view-profile]','.right-rail [data-tab=daily]','.right-rail [data-action=daily]'])assert.ok(await page.locator(selector).isDisabled());
  assert.match(await page.locator('.quiz-top').textContent(),/第 1/);assert.equal(await page.locator('.quiz-feedback [data-action=next]').count(),1);

@@ -33,8 +33,15 @@ export function answerQuiz(quiz, selected) {
   if (!q.options.includes(selected)) return quiz;
   return {...quiz, answers:[...quiz.answers, {id:q.id, kind:q.kind||'kana', selected, correct:selected === (q.kind==='vocabulary'?q.meaning:q.romaji)}]};
 }
+export function selectQuiz(quiz, selected) {
+  if (!quiz || quiz.answers.length > quiz.index || quiz.index >= quiz.questions.length || !quiz.questions[quiz.index].options.includes(selected)) return quiz;
+  return {...quiz, selected};
+}
+export function checkQuiz(quiz) {
+  return quiz ? answerQuiz(quiz, quiz.selected) : quiz;
+}
 export function nextQuestion(quiz) {
-  return quiz.index < quiz.questions.length && quiz.answers.length > quiz.index ? {...quiz, index:quiz.index+1} : quiz;
+  return quiz.index < quiz.questions.length && quiz.answers.length > quiz.index ? {...quiz, index:quiz.index+1, selected:undefined} : quiz;
 }
 export function quizSummary(quiz) {
   const answered = quiz.answers.length;

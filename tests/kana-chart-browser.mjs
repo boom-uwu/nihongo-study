@@ -89,7 +89,7 @@ try {
  const qSymbol=await page.locator('.quiz-symbol').textContent();
  const right=kana.find(k=>k.symbol===qSymbol).romaji;
  const wrong=(await page.locator('[data-answer]').allTextContents()).find(o=>o!==right);
- await page.locator(`[data-answer="${wrong}"]`).click();
+ await page.locator(`[data-answer="${wrong}"]`).click();await page.locator('[data-action=check]').click();
  page.once('dialog',d=>d.accept());await page.locator('[data-action=quit]').click();
  await page.locator('[data-action=review]').click();
  assert.equal(await page.locator('[data-kana]').count(),1);

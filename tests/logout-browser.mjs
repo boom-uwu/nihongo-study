@@ -80,8 +80,8 @@ test('server-confirmed real game counters survive compact rendering; unconfirmed
 for(const where of ['topbar','more'])test(`${where} logout combines unsaved vocabulary warning; cancel retains quiz`,async()=>{
  const h=await fixture(),p=h.page;try{
   await p.evaluate(()=>window.rejectVocabulary=true);await p.locator('[data-action=course-practice]').click();
-  for(let i=0;i<5;i++){await p.locator('[data-answer]').first().click();await p.locator('[data-action=next]').click();}
-  await p.locator('.vocabulary-quiz').waitFor();await p.locator('[data-answer]').first().click();await p.getByText('單字紀錄未確認儲存，請連線後重試。',{exact:false}).first().waitFor();
+  for(let i=0;i<5;i++){await p.locator('[data-answer]').first().click();await p.locator('[data-action=check]').click();await p.locator('[data-action=next]').click();}
+  await p.locator('.vocabulary-quiz').waitFor();await p.locator('[data-answer]').first().click();await p.locator('[data-action=check]').click();await p.getByText('單字紀錄未確認儲存，請連線後重試。',{exact:false}).first().waitFor();
   const button=await entry(p,where),before=await p.locator('main').innerHTML();
   const messages=await dialogs(p,()=>button.click());assert.equal(messages.length,1,'unsaved warning replaces rather than duplicates basic confirmation');assert.match(messages[0].message,/單字紀錄尚未確認儲存/);assert.match(messages[0].message,/匯出備份/);
   assert.equal(await p.evaluate(()=>window.signOutCalls),0);assert.equal(await p.locator('main').innerHTML(),before);assert.ok(await p.locator('[data-action=next]').isVisible());
@@ -92,7 +92,7 @@ for(const where of ['topbar','more'])test(`${where} logout combines unsaved voca
 
 test('pending cloud warning remains a stricter second confirmation and cancel keeps answered quiz',async()=>{
  const h=await fixture(),p=h.page;try{
-  await p.evaluate(()=>window.holdProgress=true);await p.locator('[data-action=course-practice]').click();await p.locator('[data-answer]').first().click();
+  await p.evaluate(()=>window.holdProgress=true);await p.locator('[data-action=course-practice]').click();await p.locator('[data-answer]').first().click();await p.locator('[data-action=check]').click();
   const before=await p.locator('main').innerHTML(),messages=[];
   const handler=async d=>{messages.push(d.message());if(messages.length===1)await d.accept();else await d.dismiss();};p.on('dialog',handler);
   await p.locator(selectors.topbar).click();p.off('dialog',handler);
@@ -106,7 +106,7 @@ test('completing daily quiz guard still prevents logout or More navigation',asyn
  const h=await fixture(),p=h.page;try{
   await p.locator('.right-rail [data-action=daily]').click();
   for(let i=0;i<10;i++){
-   await p.locator('[data-answer]').first().click();
+   await p.locator('[data-answer]').first().click();await p.locator('[data-action=check]').click();
    if(i===9)await p.evaluate(()=>window.holdGameTransaction=true);
    await p.locator('[data-action=next]').click();
   }
