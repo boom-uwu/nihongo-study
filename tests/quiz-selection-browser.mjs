@@ -20,7 +20,7 @@ export function createCloud(emit){
  const today=dayKey(),offset=n=>{const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
  window.makeupDay=offset(-4);window.writes=[];
  const game={...createGame(offset(-4)),days:Object.fromEntries([-3,-2,-1].map(n=>[offset(n),true])),totalRewards:1,gems:100};
- return {init(){emit({user:{uid:'quiz-selection-fixture',displayName:'Isolated UI fixture'},ready:true,status:'saved',message:'Isolated UI fixture, not Google login',progress:{},vocabulary:{},vocabularyReady:true,gameReady:true,game,preferencesReady:true,preferences:defaultPreferences()});},
+ return {init(){emit({authResolved:true,user:{uid:'quiz-selection-fixture',displayName:'Isolated UI fixture'},ready:true,status:'saved',message:'Isolated UI fixture, not Google login',progress:{},vocabulary:{},vocabularyReady:true,gameReady:true,game,preferencesReady:true,preferences:defaultPreferences()});},
  save(id,correct){window.writes.push(['kana',id,correct]);return Promise.resolve(true);},
  async saveVocabulary(id){window.writes.push(['word',id]);return {ok:true};},
  async savePlacement(result){window.writes.push(['placement',result]);return {ok:true};},

@@ -124,20 +124,24 @@ async function completeQuest(){
 const $ = s => document.querySelector(s);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state={stages:readGuestLessonProgress(localStorage),stagesReady:false,stagesError:'',stagePage:'overview',stageUnit:0,stageLesson:0,vocabularyGeneration:0,vocabulary:readGuestVocabulary(localStorage),vocabularyReady:false,vocabularyError:'',vocabularyUnsaved:{},courseRow:null,preferences:guestPreferences(),preferencesReady:false,preferencesSaving:false,moreOpen:false,mobileNavOpen:false,onboarding:!localGet(DISMISSED),placement:null,game:null,gameReady:false,makeupDate:'',celebration:null,tab:'basic',script:'hiragana',group:'basic',romaji:true,review:false,quiz:null,user:null,progress:readCache(localStorage,null),status:'loading',message:'正在檢查雲端設定',ready:false,pending:0};
-// Guest may render while Auth initializes, but no identity is written until resolved.
-let navigationOwner=null,pendingNavigation=null;
+// Keep route content neutral until actual Auth confirms its owner. An explicit
+// guest choice remains usable during a stalled connection; first-null preserves it.
+let navigationOwner=null,pendingNavigation=null,guestBootstrapReleased=false;
 function loadNavigation(uid){
  navigationOwner=uid??null;
  const route=readNavigation(localStorage,navigationOwner);
+ // A remembered non-learning destination must not be covered by the default intro.
+ // This is session presentation only; do not manufacture a dismissed preference.
+ if(route.tab!=='basic')state.onboarding=false;
  pendingNavigation=route.tab==='stages'&&route.stagePage==='guide'?route:null;
  Object.assign(state,{tab:'basic',script:'hiragana',group:'basic',review:false,stagePage:'overview',stageLesson:0,stageUnit:0},stageNavigation(route,{ready:!uid&&!state.stages.invalid,completed:state.stages.completedLessons,invalid:state.stages.invalid}));
 }
 function rememberNavigation(){
  if(pendingNavigation){
-  if(state.tab!=='stages'||!['path','guide'].includes(state.stagePage))pendingNavigation=null;
+  if(state.quiz||state.tab!=='stages'||!['path','guide'].includes(state.stagePage))pendingNavigation=null;
   else if(!state.user||state.stagesReady){Object.assign(state,stageNavigation(pendingNavigation,{ready:!state.stages.invalid,completed:state.stages.completedLessons,invalid:state.stages.invalid}));pendingNavigation=null;}
  }
- if((!state.authResolved&&state.status!=='unavailable')||pendingNavigation)return;
+ if((!state.authResolved&&!['unavailable','error'].includes(state.status))||pendingNavigation)return;
  let route=validateNavigation({version:1,...state});
  if(state.quiz?.context==='stage')route=validateNavigation({version:1,tab:'stages',stagePage:'guide',stageLesson:state.quiz.lessonId});
  writeNavigation(localStorage,navigationOwner,route);
@@ -265,12 +269,23 @@ function positionAccount(){
  if(!account)return;
  (innerWidth<=760?$('.brand-row'):$('.topbar')).append(account);
 }
+function stagePreparationView(){
+ const failed=state.stagesError||!navigator.onLine||state.status==='error';
+ return `<section class="stage-preparation" aria-labelledby="stage-preparation-title"><h1 id="stage-preparation-title">${failed?'階段頁面尚未確認':'正在準備階段頁面…'}</h1><p role="status">${escape(state.stagesError||(!navigator.onLine?'目前離線，無法確認這個帳號的關卡。':failed?state.message:'等待此帳號的雲端進度確認，不會先顯示其他關卡。'))}</p><button class="secondary" data-action="stage-path">先查看階段路線</button><button class="text-button" data-tab="basic">前往學習</button>${failed?'<p>尚未解鎖新關卡。重新連線後會再確認；也可以重新載入。</p><a href="./">重新載入</a>':''}</section>`;
+}
 function render(){
+ // A visible guest fallback stays usable if the network returns before Auth.
+ if(!state.authResolved&&(['unavailable','error'].includes(state.status)||!navigator.onLine))guestBootstrapReleased=true;
+ const waitingForIdentity=!state.authResolved&&!guestBootstrapReleased;
+ if(waitingForIdentity){
+  $('#app').innerHTML=`<main id="main" class="route-bootstrap" tabindex="-1"><strong>日和</strong><h1>正在恢復上次頁面…</h1><p role="status">正在確認登入狀態，尚未顯示任何帳號頁面。</p><button class="secondary" data-action="continue-guest">先使用訪客模式</button><p><small>訪客資料只存在此瀏覽器；登入確認後會切換至該帳號。</small></p><a href="./">重新載入</a></main><div id="toast" class="toast" role="status"></div>`;
+  refreshNewWordTooltips();return;
+ }
  rememberNavigation();
  applyPreferences();
  const active=document.activeElement;
  const focusKey=active?.dataset.tab?`[data-tab="${active.dataset.tab}"]`:active?.dataset.avatarAction?`[data-avatar-action="${active.dataset.avatarAction}"]`:active?.dataset.avatarPreset?`[data-avatar-preset="${active.dataset.avatarPreset}"]`:active?.id==='avatar-upload'?'#avatar-upload':active?.dataset.action==='toggle-navigation'?'.mobile-nav-toggle':null;
- $('#app').innerHTML=`<a class="skip-link" href="#main">跳到主要內容</a>${header()}<div class="workspace"><header class="topbar"><span class="breadcrumb">日語自習室 <span>/</span> ${({stages:'階段',basic:'學習',kana:'文字',daily:'每日任務',advanced:'旅行表達',exam:'模擬測驗',shop:'寶石小店',profile:'個人檔案',more:'更多',settings:'設置',help:'幫助'})[state.tab]}</span><div class="account-area">${statusView()}${state.user?avatarEditor.markup():''}<button class="account-button" data-action="${state.user?'logout':'login'}">${state.user?'登出':'Google 登入'} <span aria-hidden="true">↗</span></button></div></header><div class="status-message ${state.status==='saved'&&state.ready&&!state.pending&&navigator.onLine&&!state.vocabularyError&&!Object.keys(state.vocabularyUnsaved).length&&state.message==='已同步・雲端已確認'?'mobile-confirmed':''} ${state.status==='error'?'error-message':''}" role="status">${escape(!navigator.onLine?'離線模式・未完成同步的作答請保持此頁開啟，並匯出備份。':state.message)}${state.user?'<span class="account-label">個人帳號</span>':''}</div><div class="learning-layout"><main id="main" tabindex="-1">${state.quiz?quizView():state.tab==='stages'?stagesView(state,mascot):['basic','kana'].includes(state.tab)?basic():state.tab==='advanced'?advanced():state.tab==='daily'?dailyView():state.tab==='profile'?profileView():state.tab==='more'?moreView():state.tab==='settings'?settingsView():state.tab==='shop'?shopView():state.tab==='help'?helpView():exam()}</main>${rightRail()}</div><footer><span>日和・日語自習室</span></footer></div><div id="toast" class="toast" role="status"></div>${state.onboarding?onboardingView():''}${streakView()}`;
+ $('#app').innerHTML=`<a class="skip-link" href="#main">跳到主要內容</a>${header()}<div class="workspace"><header class="topbar"><span class="breadcrumb">日語自習室 <span>/</span> ${({stages:'階段',basic:'學習',kana:'文字',daily:'每日任務',advanced:'旅行表達',exam:'模擬測驗',shop:'寶石小店',profile:'個人檔案',more:'更多',settings:'設置',help:'幫助'})[state.tab]}</span><div class="account-area">${statusView()}${state.user?avatarEditor.markup():''}<button class="account-button" data-action="${state.user?'logout':'login'}">${state.user?'登出':'Google 登入'} <span aria-hidden="true">↗</span></button></div></header><div class="status-message ${state.status==='saved'&&state.ready&&!state.pending&&navigator.onLine&&!state.vocabularyError&&!Object.keys(state.vocabularyUnsaved).length&&state.message==='已同步・雲端已確認'?'mobile-confirmed':''} ${state.status==='error'?'error-message':''}" role="status">${escape(!navigator.onLine?'離線模式・未完成同步的作答請保持此頁開啟，並匯出備份。':state.message)}${state.user?'<span class="account-label">個人帳號</span>':''}</div><div class="learning-layout"><main id="main" tabindex="-1">${pendingNavigation&&state.user&&!state.stagesReady?stagePreparationView():state.quiz?quizView():state.tab==='stages'?stagesView(state,mascot):['basic','kana'].includes(state.tab)?basic():state.tab==='advanced'?advanced():state.tab==='daily'?dailyView():state.tab==='profile'?profileView():state.tab==='more'?moreView():state.tab==='settings'?settingsView():state.tab==='shop'?shopView():state.tab==='help'?helpView():exam()}</main>${rightRail()}</div><footer><span>日和・日語自習室</span></footer></div><div id="toast" class="toast" role="status"></div>${state.onboarding?onboardingView():''}${streakView()}`;
  const overlay=$('.onboarding-overlay')||$('.celebration-overlay');$('.workspace').inert=Boolean(overlay);$('.sidebar').inert=Boolean(overlay);if(overlay)overlay.querySelector('button')?.focus({preventScroll:true});
  refreshNewWordTooltips();
  positionAccount();
@@ -303,8 +318,8 @@ document.addEventListener('click',event=>{
  if(button.dataset.annotation){updatePreferences({annotation:button.dataset.annotation});return;}
  if(button.dataset.action==='toggle-navigation'){state.mobileNavOpen=!state.mobileNavOpen;if(!state.mobileNavOpen)state.moreOpen=false;render();return;}
  if(button.dataset.tab==='more'){state.moreOpen=!state.moreOpen;render();return;}
- if(button.dataset.tab){state.moreOpen=false;if(state.quiz && !confirm(state.quiz.context==='stage'?'離開會結束本次階段練習，只保留已確認完成的關卡。確定離開？':'離開會結束本次練習；已作答紀錄會保留。'))return;state.tab=button.dataset.tab;if(state.tab==='kana')state.review=false;state.quiz=null;render();return;}
- if(button.hasAttribute('data-stage-open')){state.stagePage='path';state.tab='stages';render();return;}
+ if(button.dataset.tab){state.moreOpen=false;if(state.quiz && !confirm(state.quiz.context==='stage'?'離開會結束本次階段練習，只保留已確認完成的關卡。確定離開？':'離開會結束本次練習；已作答紀錄會保留。'))return;pendingNavigation=null;state.tab=button.dataset.tab;if(state.tab==='kana')state.review=false;state.quiz=null;render();return;}
+ if(button.hasAttribute('data-stage-open')){pendingNavigation=null;state.stagePage='path';state.tab='stages';render();return;}
  if(button.hasAttribute('data-stage-guide')||button.hasAttribute('data-stage-next')){const index=Number(button.dataset.stageGuide??button.dataset.stageNext);if(!state.stages.invalid&&(!state.user||state.stagesReady)&&Number.isInteger(index)&&index>=0&&index<=state.stages.completedLessons&&index<50){state.quiz=null;state.tab='stages';state.stagePage='guide';state.stageLesson=index;state.stageUnit=Math.floor(index/5);render();window.scrollTo({top:0,behavior:'instant'});}return;}
  if(button.hasAttribute('data-stage-practice')){const index=Number(button.dataset.stagePractice);if(state.quiz)return;if(state.stages.invalid||(state.user&&(!state.stagesReady||!navigator.onLine))||!Number.isInteger(index)||index>state.stages.completedLessons||index<0||index>49){notify('階段尚未確認或關卡未解鎖。');return;}state.quiz={...createLessonQuiz(index),replay:index<state.stages.completedLessons};state.stagePage='path';render();window.scrollTo({top:0,behavior:'instant'});return;}
  if(button.hasAttribute('data-course-row')){const row=Number(button.dataset.courseRow);if(row<=currentRow(state.progress)){state.courseRow=row;render();}return;}
@@ -333,6 +348,7 @@ document.addEventListener('click',event=>{
    render();return;
  }
  switch(button.dataset.action){
+ case 'continue-guest':guestBootstrapReleased=true;render();break;
  case 'stage-save':saveStageCompletion();break;
  case 'stage-return':state.quiz=null;state.tab='stages';state.stagePage='path';render();break;
  case 'stage-path':pendingNavigation=null;state.stagePage='path';render();break;

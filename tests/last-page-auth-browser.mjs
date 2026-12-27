@@ -20,14 +20,14 @@ try{
  await page.goto(base);await page.waitForFunction(()=>window.authTransition);
  await page.evaluate(({guest,a,b})=>{localStorage.setItem(guest,JSON.stringify({version:1,tab:'kana',script:'katakana'}));localStorage.setItem(a,JSON.stringify({version:1,tab:'stages',stagePage:'guide',stageLesson:5}));localStorage.setItem(b,JSON.stringify({version:1,tab:'profile'}));},{guest:key(null),a:key('a'),b:key('b')});
  await page.reload();await page.waitForFunction(()=>window.authTransition);
- assert.equal(await page.locator('#kana-chart[data-script=katakana]').count(),1);
+ assert.equal(await page.locator('#kana-chart').count(),0,'unknown identity stays neutral');await page.locator('[data-action=continue-guest]').click();assert.equal(await page.locator('#kana-chart[data-script=katakana]').count(),1);
  const aBefore=await page.evaluate(k=>localStorage.getItem(k),key('a'));
  await page.locator('[data-tab=exam]').click();assert.equal(await page.evaluate(k=>localStorage.getItem(k),key('a')),aBefore);
  await page.evaluate(u=>window.authTransition(u),owner('a'));
- assert.equal(await page.locator('.stage-guide').count(),0);assert.equal(await page.locator('.stage-path').count(),1);assert.equal(await page.evaluate(k=>localStorage.getItem(k),key('a')),aBefore,'loading route must not overwrite saved guide');
+ assert.equal(await page.locator('.stage-guide').count(),0);assert.equal(await page.locator('.stage-path').count(),0);assert.equal(await page.locator('.stage-preparation').count(),1);assert.equal(await page.evaluate(k=>localStorage.getItem(k),key('a')),aBefore,'loading route must not overwrite saved guide');
  await page.evaluate(()=>{for(const {ref,cb} of window.stageCallbacks)cb({metadata:{fromCache:false,hasPendingWrites:false},exists:()=>ref.endsWith('-v2'),data:()=>({version:2,completedLessons:5,updatedAt:{toMillis:()=>1}})});});
  assert.equal(await page.locator('[data-stage-practice="5"]').count(),1);
- await page.reload();await page.waitForFunction(()=>window.authTransition);assert.equal(await page.locator('#kana-chart').count(),1,'preauth remains guest, not remembered owner');
+ await page.reload();await page.waitForFunction(()=>window.authTransition);assert.equal(await page.locator('#kana-chart').count(),0,'preauth stays neutral, not a guessed guest or remembered owner');
  await page.evaluate(u=>window.authTransition(u),owner('a'));
  assert.equal(await page.locator('.stage-guide').count(),0);
  await page.evaluate(()=>{for(const {cb} of window.stageCallbacks)cb({metadata:{fromCache:false,hasPendingWrites:false},exists:()=>false});});

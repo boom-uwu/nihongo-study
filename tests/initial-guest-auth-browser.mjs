@@ -48,6 +48,8 @@ async function delayedGuest(){
  });
  await page.goto(base);
  await seen;
+ // Explicit opt-in is required while identity is unknown; retain every draft/quiz guard below.
+ await page.locator('[data-action=continue-guest]').click();
  return {page,errors,context,async resolve(){release();await page.waitForFunction(()=>window.initialAuthResolved===true);},async close(){release();await context.close();}};
 }
 async function edit(page,preset='cat'){

@@ -46,7 +46,7 @@ try{
  const returning=await browser.newPage();
  await returning.addInitScript(()=>localStorage.setItem('nihongo-onboarding-dismissed-v1','1'));
  await returning.route(/\/src\/cloud\.js(?:\?.*)?$/,r=>r.fulfill({contentType:'text/javascript',body:`
- export function createCloud(emit){window.courseHarness={progress:p=>emit({progress:p,ready:true,vocabularyReady:true}),reset:()=>emit({reset:true,user:null,progress:{}})};return {init(){emit({reset:true,user:{uid:'course-local'},ready:false,progress:{}})},save:async()=>true,saveVocabulary:async()=>({ok:true}),networkChanged(){}};}
+ export function createCloud(emit){window.courseHarness={progress:p=>emit({progress:p,ready:true,vocabularyReady:true}),reset:()=>emit({reset:true,user:null,progress:{}})};return {init(){emit({authResolved:true,reset:true,user:{uid:'course-local'},ready:false,progress:{}})},save:async()=>true,saveVocabulary:async()=>({ok:true}),networkChanged(){}};}
  `}));
  await returning.goto(process.env.APP_URL||'http://127.0.0.1:5175');
  assert.equal(await returning.locator('.course-kana .kana-character').first().textContent(),'あ');
