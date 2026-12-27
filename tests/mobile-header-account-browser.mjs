@@ -68,7 +68,7 @@ try {
     await p.locator('.topbar .account-button').waitFor();
     assert.ok(await p.locator('.topbar .account-area > .cloud-state.saved').isVisible(),'desktop keeps badge in account');
     assert.equal(await p.locator('.cloud-state').count(),1);
-    assert.equal(await p.locator('.status-message').isVisible(),true,'desktop confirmed band remains unchanged');
+    assert.equal(await p.locator('.status-message').isVisible(),false,'desktop normal confirmed duplicate band is hidden; account badge remains');
     assert.equal(await p.locator('.account-area').evaluate(el=>el.firstElementChild.matches('.cloud-state')&&el.children[1].matches('.avatar')&&el.lastElementChild.matches('[data-action=logout]')),true);
    }
    await p.setViewportSize({width,height:900});await p.locator('.brand-row .account-button').waitFor();

@@ -53,8 +53,9 @@
 
 /* One account group, shared between desktop topbar and mobile brand row. */
 .brand-row{display:contents}
+/* Exact confirmed-only duplicate band; all warning/pending states retain their space. */
+.status-message.mobile-confirmed{display:none}
 @media(max-width:760px){
- .status-message.mobile-confirmed{display:none}
  .brand-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
  .brand-row .brand{flex-shrink:0}
  .brand-row .account-area{width:auto;justify-content:flex-end;gap:8px;min-width:0}
