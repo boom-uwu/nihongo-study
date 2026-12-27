@@ -127,6 +127,16 @@ let state={stages:readGuestLessonProgress(localStorage),stagesReady:false,stages
 // Keep route content neutral until actual Auth confirms its owner. An explicit
 // guest choice remains usable during a stalled connection; first-null preserves it.
 let navigationOwner=null,pendingNavigation=null,guestBootstrapReleased=false;
+// Availability bound only: successful loads never wait for this timer.
+let routeWaitTimer,routeWaitExpired=false;
+function waitForRoute(waiting){
+ if(!waiting){clearTimeout(routeWaitTimer);routeWaitTimer=null;routeWaitExpired=false;return;}
+ if(!routeWaitTimer&&!routeWaitExpired)routeWaitTimer=setTimeout(()=>{routeWaitTimer=null;routeWaitExpired=true;render();},15000);
+}
+function blankRoute(){
+ $('#app').innerHTML='<span class="route-status" role="status">正在載入頁面</span>';
+ refreshNewWordTooltips();
+}
 function loadNavigation(uid){
  navigationOwner=uid??null;
  const route=readNavigation(localStorage,navigationOwner);
@@ -270,18 +280,24 @@ function positionAccount(){
  (innerWidth<=760?$('.brand-row'):$('.topbar')).append(account);
 }
 function stagePreparationView(){
- const failed=state.stagesError||!navigator.onLine||state.status==='error';
- return `<section class="stage-preparation" aria-labelledby="stage-preparation-title"><h1 id="stage-preparation-title">${failed?'階段頁面尚未確認':'正在準備階段頁面…'}</h1><p role="status">${escape(state.stagesError||(!navigator.onLine?'目前離線，無法確認這個帳號的關卡。':failed?state.message:'等待此帳號的雲端進度確認，不會先顯示其他關卡。'))}</p><button class="secondary" data-action="stage-path">先查看階段路線</button><button class="text-button" data-tab="basic">前往學習</button>${failed?'<p>尚未解鎖新關卡。重新連線後會再確認；也可以重新載入。</p><a href="./">重新載入</a>':''}</section>`;
+ return `<section class="stage-preparation" role="status"><p>${escape(state.stagesError||(!navigator.onLine?'目前離線，無法確認這個帳號的關卡。':'關卡進度尚未確認，請檢查連線或稍後重試。'))}</p><button class="secondary" data-action="stage-path">先查看階段路線</button><button class="text-button" data-tab="basic">前往學習</button><a href="./">重新載入</a></section>`;
 }
 function render(){
+ $('#app').dataset.started='true';
+ const startupError=$('#startup-error');if(startupError)startupError.hidden=true;
  // A visible guest fallback stays usable if the network returns before Auth.
  if(!state.authResolved&&(['unavailable','error'].includes(state.status)||!navigator.onLine))guestBootstrapReleased=true;
  const waitingForIdentity=!state.authResolved&&!guestBootstrapReleased;
  if(waitingForIdentity){
-  $('#app').innerHTML=`<main id="main" class="route-bootstrap" tabindex="-1"><strong>日和</strong><h1>正在恢復上次頁面…</h1><p role="status">正在確認登入狀態，尚未顯示任何帳號頁面。</p><button class="secondary" data-action="continue-guest">先使用訪客模式</button><p><small>訪客資料只存在此瀏覽器；登入確認後會切換至該帳號。</small></p><a href="./">重新載入</a></main><div id="toast" class="toast" role="status"></div>`;
+  waitForRoute(true);
+  if(!routeWaitExpired){blankRoute();return;}
+  $('#app').innerHTML=`<aside class="startup-error" role="status"><p>載入時間較長，請檢查連線。</p><button class="secondary" data-action="continue-guest">先使用訪客模式</button><a href="./">重新載入</a><small>訪客資料只存在此瀏覽器；登入確認後會切換至該帳號。</small></aside><div id="toast" class="toast" role="status"></div>`;
   refreshNewWordTooltips();return;
  }
  rememberNavigation();
+ const waitingForStage=pendingNavigation&&state.user&&!state.stagesReady;
+ waitForRoute(waitingForStage);
+ if(waitingForStage&&!routeWaitExpired&&!state.stagesError&&navigator.onLine&&state.status!=='error'){blankRoute();return;}
  applyPreferences();
  const active=document.activeElement;
  const focusKey=active?.dataset.tab?`[data-tab="${active.dataset.tab}"]`:active?.dataset.avatarAction?`[data-avatar-action="${active.dataset.avatarAction}"]`:active?.dataset.avatarPreset?`[data-avatar-preset="${active.dataset.avatarPreset}"]`:active?.id==='avatar-upload'?'#avatar-upload':active?.dataset.action==='toggle-navigation'?'.mobile-nav-toggle':null;

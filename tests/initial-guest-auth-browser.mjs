@@ -46,9 +46,11 @@ async function delayedGuest(){
    const name=route.request().url().match(/firebase_(app|auth|firestore)\.js/)[1];
    return route.fulfill({contentType:'text/javascript',body:sdk[name]});
  });
+ await page.clock.install();
  await page.goto(base);
  await seen;
  // Explicit opt-in is required while identity is unknown; retain every draft/quiz guard below.
+ await page.clock.fastForward(15001);
  await page.locator('[data-action=continue-guest]').click();
  return {page,errors,context,async resolve(){release();await page.waitForFunction(()=>window.initialAuthResolved===true);},async close(){release();await context.close();}};
 }

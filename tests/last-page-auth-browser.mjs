@@ -17,14 +17,14 @@ try{
  await page.addInitScript(()=>{localStorage.setItem('nihongo-onboarding-dismissed-v1','1');window.stageCallbacks=[];window.sdkWrites=0;});
  await page.route('**/cloud-config.json',r=>r.fulfill({json:{apiKey:'fixture',authDomain:'fixture.invalid',projectId:'fixture',appId:'fixture'}}));
  await page.route(/\/node_modules\/\.vite\/deps\/firebase_(app|auth|firestore)\.js(?:\?.*)?$/,r=>r.fulfill({contentType:'text/javascript',body:sdk[r.request().url().match(/firebase_(app|auth|firestore)\.js/)[1]]}));
- await page.goto(base);await page.waitForFunction(()=>window.authTransition);
+ await page.clock.install();await page.goto(base);await page.waitForFunction(()=>window.authTransition);
  await page.evaluate(({guest,a,b})=>{localStorage.setItem(guest,JSON.stringify({version:1,tab:'kana',script:'katakana'}));localStorage.setItem(a,JSON.stringify({version:1,tab:'stages',stagePage:'guide',stageLesson:5}));localStorage.setItem(b,JSON.stringify({version:1,tab:'profile'}));},{guest:key(null),a:key('a'),b:key('b')});
  await page.reload();await page.waitForFunction(()=>window.authTransition);
- assert.equal(await page.locator('#kana-chart').count(),0,'unknown identity stays neutral');await page.locator('[data-action=continue-guest]').click();assert.equal(await page.locator('#kana-chart[data-script=katakana]').count(),1);
+ assert.equal(await page.locator('#kana-chart').count(),0,'unknown identity stays neutral');await page.clock.fastForward(15001);await page.locator('[data-action=continue-guest]').click();assert.equal(await page.locator('#kana-chart[data-script=katakana]').count(),1);
  const aBefore=await page.evaluate(k=>localStorage.getItem(k),key('a'));
  await page.locator('[data-tab=exam]').click();assert.equal(await page.evaluate(k=>localStorage.getItem(k),key('a')),aBefore);
  await page.evaluate(u=>window.authTransition(u),owner('a'));
- assert.equal(await page.locator('.stage-guide').count(),0);assert.equal(await page.locator('.stage-path').count(),0);assert.equal(await page.locator('.stage-preparation').count(),1);assert.equal(await page.evaluate(k=>localStorage.getItem(k),key('a')),aBefore,'loading route must not overwrite saved guide');
+ assert.equal(await page.locator('.stage-guide').count(),0);assert.equal(await page.locator('.stage-path').count(),0);assert.equal(await page.locator('.stage-preparation').count(),0);assert.equal(await page.locator('#app h1,#app button').count(),0);assert.equal(await page.evaluate(k=>localStorage.getItem(k),key('a')),aBefore,'loading route must not overwrite saved guide');
  await page.evaluate(()=>{for(const {ref,cb} of window.stageCallbacks)cb({metadata:{fromCache:false,hasPendingWrites:false},exists:()=>ref.endsWith('-v2'),data:()=>({version:2,completedLessons:5,updatedAt:{toMillis:()=>1}})});});
  assert.equal(await page.locator('[data-stage-practice="5"]').count(),1);
  await page.reload();await page.waitForFunction(()=>window.authTransition);assert.equal(await page.locator('#kana-chart').count(),0,'preauth stays neutral, not a guessed guest or remembered owner');
