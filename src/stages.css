@@ -19,4 +19,15 @@
 .stage-reading,.vocabulary-romaji,.phrase-reading{overflow-wrap:anywhere}
 .stage-word-tooltip{position:fixed;z-index:10000;box-sizing:border-box;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;overflow-wrap:anywhere;border:2px solid var(--lime);border-radius:14px;padding:8px 12px;background:var(--surface);color:var(--ink);box-shadow:0 5px 16px #0003;font-size:14px;line-height:1.5;font-weight:600}
 .stage-new-word[tabindex]:focus-visible{outline:2px solid var(--lime);outline-offset:4px;border-radius:4px}
+/* Original four-point pair. Empty generated shapes never enter copy/TTS or focus order.
+   Reserve a left gutter per lexical span, including adjacent words in one choice/token.
+   Only the prominent primer word and actual quiz Japanese carry this accent. */
+.stage-primer .stage-word>p:first-child .stage-new-word[data-word-id],
+.stage-quiz :is(.quiz-symbol,.quiz-options,.stage-token-bank,.stage-bank-slots) .stage-new-word[data-word-id]{position:relative;display:inline-block;box-sizing:border-box;max-width:100%;padding-left:22px;overflow-wrap:anywhere}
+.stage-primer .stage-word>p:first-child .stage-new-word[data-word-id]::before,
+.stage-primer .stage-word>p:first-child .stage-new-word[data-word-id]::after,
+.stage-quiz :is(.quiz-symbol,.quiz-options,.stage-token-bank,.stage-bank-slots) .stage-new-word[data-word-id]::before,
+.stage-quiz :is(.quiz-symbol,.quiz-options,.stage-token-bank,.stage-bank-slots) .stage-new-word[data-word-id]::after{content:"";position:absolute;pointer-events:none;background:currentColor;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);width:14px;height:16px;left:6px;top:-5px}
+.stage-primer .stage-word>p:first-child .stage-new-word[data-word-id]::after,
+.stage-quiz :is(.quiz-symbol,.quiz-options,.stage-token-bank,.stage-bank-slots) .stage-new-word[data-word-id]::after{width:6px;height:7px;left:0;top:10px}
 @media(max-width:760px){.stage-five-path{gap:7px}.lesson-node{border-radius:16px;min-height:92px;padding:4px}.lesson-riceball{width:38px;height:38px}.lesson-riceball .riceball{transform:scale(.21)}.stage-unit-heading h2{font-size:18px}.stage-teaching{padding:16px}.stage-bank-slots,.stage-token-bank{padding:10px;gap:8px}.stage-bank-slots button,.stage-token-bank button{padding:8px 10px}.stage-new-legend{font-size:12px}}
