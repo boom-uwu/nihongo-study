@@ -1,3 +1,4 @@
+import {displayRomaji} from '../src/romaji-display.js';
 import {expandNavigation} from './navigation-helper.mjs';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -26,7 +27,7 @@ try{
  for(let i=0;i<10;i++){
  const symbol=await page.locator('.quiz-symbol').textContent(),word=vocabulary.find(w=>w.symbol===symbol);
  const options=await page.locator('[data-answer]').allTextContents();
- if(i<5){assert.ok('あいうえお'.includes(symbol));assert.ok(options.every(o=>['a','i','u','e','o'].includes(o)));assert.equal(await page.locator('[data-speak], [data-question-speak]').count(),0);}else{assert.ok(word);assert.equal(await page.locator('.vocabulary-romaji').textContent(),word.romaji);assert.equal(await page.locator('[data-question-speak]').count(),1);}
+ if(i<5){assert.ok('あいうえお'.includes(symbol));assert.ok(options.every(o=>['a','i','u','e','o'].includes(o)));assert.equal(await page.locator('[data-speak], [data-question-speak]').count(),0);}else{assert.ok(word);assert.equal(await page.locator('.vocabulary-romaji').textContent(),displayRomaji(word.romaji));assert.equal(await page.locator('[data-question-speak]').count(),1);}
  await page.locator(`[data-answer="${word?.meaning||kana.find(k=>k.symbol===symbol).romaji}"]`).click();await page.locator('[data-action=check]').click();
  await page.locator('[data-action=next]').click();
  }

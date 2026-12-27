@@ -1,3 +1,4 @@
+import {displayRomaji} from '../src/romaji-display.js';
 import { chromium } from '@playwright/test';
 import {expandNavigation} from './navigation-helper.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -143,7 +144,7 @@ for (const width of [1100,390]) {
 }
 await quest.setViewportSize({width:1100,height:900});
 quest.on('dialog',dialog=>dialog.accept());
-const answerQuestions=async(count)=>{for(let i=0;i<count;i++){const symbol=await quest.locator('.quiz-symbol').textContent(),word=vocabulary.find(w=>w.symbol===symbol);if(word){assert.ok([...symbol].every(c=>'あいうえお'.includes(c)));assert.equal(await quest.locator('.vocabulary-romaji').textContent(),word.romaji);assert.equal(await quest.locator('[data-question-speak]').count(),1);}else{assert.ok('あいうえお'.includes(symbol),'daily/makeup kana must stay on row0');assert.equal(await quest.locator('[data-speak], [data-question-speak]').count(),0);assert.ok((await quest.locator('[data-answer]').allTextContents()).every(o=>['a','i','u','e','o'].includes(o)));}const correct=word?.meaning||kana.find(k=>k.symbol===symbol).romaji;const wrong=(await quest.locator('[data-answer]').allTextContents()).find(s=>s.trim()!==correct).trim();await quest.locator('[data-answer]').filter({hasText:new RegExp('^'+wrong+'$')}).click();await quest.locator('[data-action=check]').click();await quest.locator('[data-action=next]').click();}};
+const answerQuestions=async(count)=>{for(let i=0;i<count;i++){const symbol=await quest.locator('.quiz-symbol').textContent(),word=vocabulary.find(w=>w.symbol===symbol);if(word){assert.ok([...symbol].every(c=>'あいうえお'.includes(c)));assert.equal(await quest.locator('.vocabulary-romaji').textContent(),displayRomaji(word.romaji));assert.equal(await quest.locator('[data-question-speak]').count(),1);}else{assert.ok('あいうえお'.includes(symbol),'daily/makeup kana must stay on row0');assert.equal(await quest.locator('[data-speak], [data-question-speak]').count(),0);assert.ok((await quest.locator('[data-answer]').allTextContents()).every(o=>['a','i','u','e','o'].includes(o)));}const correct=word?.meaning||kana.find(k=>k.symbol===symbol).romaji;const wrong=(await quest.locator('[data-answer]').allTextContents()).find(s=>s.trim()!==correct).trim();await quest.locator('[data-answer]').filter({hasText:new RegExp('^'+wrong+'$')}).click();await quest.locator('[data-action=check]').click();await quest.locator('[data-action=next]').click();}};
 await quest.locator('[data-action=daily]').click();
 await answerQuestions(9);
 assert.equal(await quest.locator('.daily-progress-label').textContent(),'9 / 10');

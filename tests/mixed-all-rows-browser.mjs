@@ -1,3 +1,4 @@
+import {displayRomaji} from '../src/romaji-display.js';
 import {chromium} from '@playwright/test';import assert from 'node:assert/strict';
 import {hiraganaRows} from '../src/course.js';import {kana} from '../src/kana.js';import {vocabulary} from '../src/vocabulary.js';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -15,7 +16,7 @@ try{
    const jp=await page.locator('.quiz-symbol').textContent(),isWord=await page.locator('.vocabulary-quiz').count()===1,w=isWord?vocabulary.find(w=>w.symbol===jp):undefined;
    assert.equal(isWord,i>=row.cards.length);
    if(i<row.cards.length){assert.equal(w,undefined);seenKana.push(kana.find(k=>k.symbol===jp).id);assert.equal(await page.locator('[data-question-speak], [data-speak]').count(),0);}
-   else{assert.ok(w);seenWords.push(w.id);assert.equal(await page.locator('.vocabulary-romaji').textContent(),w.romaji);const learned=hiraganaRows.slice(0,row.index+1).flatMap(r=>r.cards.map(k=>k.symbol));assert.ok([...jp.replaceAll(' ','')].every(k=>learned.includes(k)));}
+   else{assert.ok(w);seenWords.push(w.id);assert.equal(await page.locator('.vocabulary-romaji').textContent(),displayRomaji(w.romaji));const learned=hiraganaRows.slice(0,row.index+1).flatMap(r=>r.cards.map(k=>k.symbol));assert.ok([...jp.replaceAll(' ','')].every(k=>learned.includes(k)));}
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    // Answer word questions incorrectly: they cannot taint kana mastery or block the next row.
    const correct=w?.meaning||kana.find(k=>k.symbol===jp).romaji;

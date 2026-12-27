@@ -13,7 +13,7 @@ test('only ten checked answers plus final continue advances one lesson; replay a
  const q=finished(0);assert.equal(p.completeStageLesson(0,q),1);assert.equal(p.completeStageLesson(2,q),2);assert.throws(()=>p.completeStageLesson(0,finished(1)));assert.throws(()=>p.completeStageLesson(0,{...q,index:9}));assert.throws(()=>p.completeStageLesson(0,{...q,lessonId:1}));
 });
 test('token-safe renderer highlights both options, escapes input and respects longer old words',()=>{
- assert.match(p.renderLessonText('みずを ください。',0,true),/class="stage-new-word"[^>]*title="新字/);
+ assert.match(p.renderLessonText('みずを ください。',0,true),/class="stage-new-word"[^>]*data-new-word-tooltip="新字：水"[^>]*aria-label="みず，新字"/);
  assert.match(p.renderLessonText('ごはんを ください。',0,true),/stage-new-word/);
  assert.doesNotMatch(p.renderLessonText('みず',0,false),/stage-new-word/);
  assert.match(p.renderLessonText('ご飯',0,true),/data-word-id="s1-word-002"/);

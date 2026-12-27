@@ -1,3 +1,4 @@
+import {displayRomaji} from '../src/romaji-display.js';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';import assert from 'node:assert/strict';
 import {kana} from '../src/kana.js';import {vocabulary} from '../src/vocabulary.js';
@@ -18,7 +19,7 @@ try{
   if(i<5){assert.equal(word,undefined);assert.equal(await page.locator('[data-question-speak], [data-speak]').count(),0);}
   else{
    assert.ok(word,'last five questions are real vocabulary');words.push(word.id);
-   assert.equal(await page.locator('.vocabulary-romaji').textContent(),word.romaji);
+   assert.equal(await page.locator('.vocabulary-romaji').textContent(),displayRomaji(word.romaji));
    assert.equal(await page.locator('.new-word').textContent(),'新單字');
    assert.ok((await page.locator('.quiz-symbol').boundingBox()).height<=120,'compact vocabulary prompt');
    assert.ok(await page.locator('.new-word').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=12),'readable new-word badge');
@@ -28,7 +29,7 @@ try{
   const correct=word?.meaning||kana.find(k=>k.symbol===jp).romaji;
   const chosen=i===5?(await page.locator('[data-answer]').allTextContents()).find(o=>o!==correct):correct;
   await page.locator(`[data-answer="${chosen}"]`).click();await page.locator('[data-action=check]').click();assert.equal(await page.locator('[data-answer]:enabled').count(),0);
-  if(word){assert.match(await page.locator('.quiz-feedback').textContent(),new RegExp(word.romaji));assert.ok((await page.locator('.quiz-feedback').textContent()).includes(word.meaning));}
+  if(word){assert.match(await page.locator('.quiz-feedback').textContent(),new RegExp(displayRomaji(word.romaji)));assert.ok((await page.locator('.quiz-feedback').textContent()).includes(word.meaning));}
   await page.locator('[data-action=next]').click();
  }
  assert.equal(await page.locator('.result-score strong').textContent(),'9 / 10');
