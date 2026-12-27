@@ -34,11 +34,11 @@ export function completeStageLesson(completed,quiz){
 export const escapeStage=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Longest lexical match wins, including old/non-new entries. A new short token
 // cannot decorate part of an already learned longer entry. All text is escaped.
-export function renderLessonText(text,lessonId,isNew){
+export function renderLessonText(text,lessonId,isNew,context='study'){
  const l=stageLessons[lessonId];if(!isNew||!l)return escapeStage(text);
  const current=new Set(l.words.map(w=>w.id));
  const words=stageLessons.flatMap(l=>l.words),tokens=[...words,...words.filter(w=>w.written!==w.jp).map(w=>({...w,jp:w.written})),...lessonScaffold].sort((a,b)=>b.jp.length-a.jp.length);
  let out='',pos=0;const s=String(text);
- while(pos<s.length){const w=tokens.find(w=>s.startsWith(w.jp,pos));if(w){const escaped=escapeStage(w.jp);out+=current.has(w.id)?`<span class="stage-new-word" data-word-id="${w.id}" data-new-word-tooltip="新字：${escapeStage(w.meaning)}" aria-label="${escaped}，新字">${escaped}</span>`:escaped;pos+=w.jp.length;}else{out+=escapeStage(s[pos]);pos++;}}
+ while(pos<s.length){const w=tokens.find(w=>s.startsWith(w.jp,pos));if(w){const escaped=escapeStage(w.jp);out+=current.has(w.id)?`<span class="stage-new-word" data-word-id="${w.id}" data-new-word-tooltip="${context==='quiz'?'新字':`新字：${escapeStage(w.meaning)}`}" aria-label="${context==='quiz'?'新字':`${escaped}，新字`}">${escaped}</span>`:escaped;pos+=w.jp.length;}else{out+=escapeStage(s[pos]);pos++;}}
  return out;
 }

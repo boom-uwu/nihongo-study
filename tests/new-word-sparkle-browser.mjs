@@ -52,7 +52,7 @@ try{for(const width of [1440,390,320]){
   await geometry(p,'[data-sparkle-fixture] [data-word-id]','dark',width,'multiple-word-choice');
   await p.locator('[data-sparkle-fixture]').evaluate(host=>{host.innerHTML=window.sparkleOriginal;delete host.dataset.sparkleFixture;delete window.sparkleOriginal;});
  }
- const choice=p.locator('.quiz-options button').filter({has:p.locator('[data-word-id="s1-word-011"]')});await choice.locator('[data-word-id]').tap();await expect(choice).toHaveAttribute('aria-pressed','true');assert.equal(await p.locator('.quiz-feedback strong').count(),0);await expect(p.locator('[role=tooltip]')).toHaveText('新字：大的');assert.deepEqual(await p.evaluate(()=>spoken),['おおきい']);
+ const choice=p.locator('.quiz-options button').filter({has:p.locator('[data-word-id="s1-word-011"]')});await choice.locator('[data-word-id]').tap();await expect(choice).toHaveAttribute('aria-pressed','true');assert.equal(await p.locator('.quiz-feedback strong').count(),0);await expect(p.locator('[role=tooltip]')).toHaveText('新字');assert.deepEqual(await p.evaluate(()=>spoken),['おおきい']);
  assert.equal(await choice.locator('[tabindex],svg').count(),0);await p.locator('[data-action=check]').tap();await p.locator('[data-action=next]').tap();await answerLessonQuestion(p,5,3);await p.locator('[data-action=next]').click();await p.locator('[data-stage-teach]').click();
  for(const theme of ['dark','light']){await p.evaluate(t=>document.documentElement.dataset.theme=t,theme);await geometry(p,'.stage-token-bank button:not(:disabled) [data-word-id]',theme,width,'bank');if(width!==320)await p.screenshot({path:`${evidence}/bank-${theme}-${width}.png`,animations:'disabled'});}
  // A bank token containing both actual new-word spans must reserve each marker gutter.

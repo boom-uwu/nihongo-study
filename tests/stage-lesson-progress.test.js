@@ -21,3 +21,37 @@ test('token-safe renderer highlights both options, escapes input and respects lo
  assert.doesNotMatch(p.renderLessonText('せんせい',37,true),/stage-new-word/);
  assert.match(p.renderLessonText('にほんじん',20,true),/data-word-id="s1-word-042"/);
 });
+
+
+test('quiz new-word attributes never contain meanings across all 50 lessons; teaching retains them',async()=>{
+ const {stageQuizView,stagesView}=await import('../src/stages-view.js');
+ const {stageLessons}=await import('../src/stages.js');
+ const spans=html=>[...html.matchAll(/<span class="stage-new-word" data-word-id="[^"]+"[^>]*>/g)].map(m=>m[0]);
+ let count=0;
+ for(const l of stageLessons){
+  const quiz=createLessonQuiz(l.index,()=>.5);
+  for(let index=0;index<10;index++){
+   const q={...quiz,index,taught:[index]};
+   const html=stageQuizView(q,'');
+   for(const span of spans(html)){count++;assert.match(span,/data-new-word-tooltip="新字"/);assert.match(span,/aria-label="新字"/);assert.doesNotMatch(span,/\stitle=/);for(const w of l.words)assert.ok(!span.includes(w.meaning));}
+   if(quiz.questions[index].type==='bank'){
+    const filled=stageQuizView({...q,selectedTokens:quiz.questions[index].answerTokens},'');
+    for(const span of spans(filled)){assert.match(span,/data-new-word-tooltip="新字"/);assert.match(span,/aria-label="新字"/);}
+    if(quiz.questions[index].teaching){const teaching=stageQuizView({...q,taught:[]},'');assert.ok(spans(teaching).some(s=>s.includes('新字：')));}
+   }
+  }
+  const guide=stagesView({stages:{completedLessons:l.index},stagePage:'guide',stageLesson:l.index},'');
+  assert.ok(spans(guide).some(s=>s.includes('新字：')));
+ }
+ assert.ok(count>500);
+});
+
+test('existing stage prompt audio is one accessible icon left of the Japanese word, never in bank',async()=>{
+ const {stageQuizView}=await import('../src/stages-view.js');const quiz=createLessonQuiz(5,()=>.5);
+ const html=stageQuizView(quiz,'');
+ assert.match(html,/<div class="stage-question-prompt"><button[^>]*data-question-speak[^>]*aria-label="聽題目日語"[^>]*><svg[^>]*aria-hidden="true"/);
+ assert.equal((html.match(/data-question-speak/g)||[]).length,1);
+ assert.ok(html.indexOf('data-question-speak')<html.indexOf('class="quiz-symbol'));
+ assert.doesNotMatch(html,/>聽題目日語<\/button>/);
+ assert.doesNotMatch(stageQuizView({...quiz,index:4,taught:[4]},''),/data-question-speak/);
+});
