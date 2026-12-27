@@ -1,3 +1,4 @@
+import {readNavigation,writeNavigation,validateNavigation,stageNavigation} from './navigation.js';
 import './style.css';
 import './stages.css';
 import {displayRomaji} from './romaji-display.js';
@@ -123,6 +124,25 @@ async function completeQuest(){
 const $ = s => document.querySelector(s);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state={stages:readGuestLessonProgress(localStorage),stagesReady:false,stagesError:'',stagePage:'overview',stageUnit:0,stageLesson:0,vocabularyGeneration:0,vocabulary:readGuestVocabulary(localStorage),vocabularyReady:false,vocabularyError:'',vocabularyUnsaved:{},courseRow:null,preferences:guestPreferences(),preferencesReady:false,preferencesSaving:false,moreOpen:false,mobileNavOpen:false,onboarding:!localGet(DISMISSED),placement:null,game:null,gameReady:false,makeupDate:'',celebration:null,tab:'basic',script:'hiragana',group:'basic',romaji:true,review:false,quiz:null,user:null,progress:readCache(localStorage,null),status:'loading',message:'正在檢查雲端設定',ready:false,pending:0};
+// Guest may render while Auth initializes, but no identity is written until resolved.
+let navigationOwner=null,pendingNavigation=null;
+function loadNavigation(uid){
+ navigationOwner=uid??null;
+ const route=readNavigation(localStorage,navigationOwner);
+ pendingNavigation=route.tab==='stages'&&route.stagePage==='guide'?route:null;
+ Object.assign(state,{tab:'basic',script:'hiragana',group:'basic',review:false,stagePage:'overview',stageLesson:0,stageUnit:0},stageNavigation(route,{ready:!uid&&!state.stages.invalid,completed:state.stages.completedLessons,invalid:state.stages.invalid}));
+}
+function rememberNavigation(){
+ if(pendingNavigation){
+  if(state.tab!=='stages'||!['path','guide'].includes(state.stagePage))pendingNavigation=null;
+  else if(!state.user||state.stagesReady){Object.assign(state,stageNavigation(pendingNavigation,{ready:!state.stages.invalid,completed:state.stages.completedLessons,invalid:state.stages.invalid}));pendingNavigation=null;}
+ }
+ if((!state.authResolved&&state.status!=='unavailable')||pendingNavigation)return;
+ let route=validateNavigation({version:1,...state});
+ if(state.quiz?.context==='stage')route=validateNavigation({version:1,tab:'stages',stagePage:'guide',stageLesson:state.quiz.lessonId});
+ writeNavigation(localStorage,navigationOwner,route);
+}
+loadNavigation(null);
 let toastTimer;
 function notify(text) {$('#toast').textContent=text;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),5000);}
 function persist() {try{writeCache(localStorage,state.user?.uid,state.progress);}catch{notify('瀏覽器無法儲存本機快取，關閉前請匯出進度。');}}
@@ -132,6 +152,7 @@ const cloud=createCloud(change=>{
   if(reset){state.stages=change.user?{version:2,completedLessons:0,legacyCompletedUnits:0}:readGuestLessonProgress(localStorage);state.stagesReady=false;state.stagesError='';state.stagePage='overview';state.stageUnit=0;state.stageLesson=0;state.vocabularyGeneration++;state.vocabulary=change.user?{}:readGuestVocabulary(localStorage);state.vocabularyReady=false;state.vocabularyError='';state.vocabularyUnsaved={};state.courseRow=null;state.quiz=null;state.celebration=null;state.makeupDate='';state.preferences=change.user?defaultPreferences():guestPreferences();state.preferencesReady=false;state.preferencesSaving=false;state.game=null;state.gameReady=false;state.placement=null;state.review=false;state.progress=readCache(localStorage,change.user?.uid);}
   if(!reset&&change.stages)change={...change,stages:mergeLessonProgress(state.stages,change.stages)};
   state={...state,...change,...(change.vocabulary?{vocabulary:{...change.vocabulary,...state.vocabularyUnsaved}}:{})};
+  if(reset){state.moreOpen=false;loadNavigation(state.user?.uid);}
   if(!state.preferences)state.preferences=state.user?defaultPreferences():guestPreferences();
   if(change.placement){dismissIntro();}
   if(change.progress)persist();
@@ -245,6 +266,7 @@ function positionAccount(){
  (innerWidth<=760?$('.brand-row'):$('.topbar')).append(account);
 }
 function render(){
+ rememberNavigation();
  applyPreferences();
  const active=document.activeElement;
  const focusKey=active?.dataset.tab?`[data-tab="${active.dataset.tab}"]`:active?.dataset.avatarAction?`[data-avatar-action="${active.dataset.avatarAction}"]`:active?.dataset.avatarPreset?`[data-avatar-preset="${active.dataset.avatarPreset}"]`:active?.id==='avatar-upload'?'#avatar-upload':active?.dataset.action==='toggle-navigation'?'.mobile-nav-toggle':null;
@@ -313,7 +335,7 @@ document.addEventListener('click',event=>{
  switch(button.dataset.action){
  case 'stage-save':saveStageCompletion();break;
  case 'stage-return':state.quiz=null;state.tab='stages';state.stagePage='path';render();break;
- case 'stage-path':state.stagePage='path';render();break;
+ case 'stage-path':pendingNavigation=null;state.stagePage='path';render();break;
  case 'stage-overview':state.stagePage='overview';render();break;
  case 'view-profile':state.tab='profile';state.moreOpen=false;render();break;
  case 'vocabulary-retry':for(const id of Object.keys(state.vocabularyUnsaved))saveWord(id);break;

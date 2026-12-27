@@ -9,7 +9,9 @@ try{
   window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
   Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{lang:'ja-JP'}],cancel(){},speak(u){window.spoken.push({text:u.text,lang:u.lang});}}});
  });
+ await page.route('**/cloud-config.json',route=>route.abort());
  await page.goto(process.env.APP_URL||'http://127.0.0.1:5175/');
+ await page.locator('.cloud-state.unavailable').waitFor();
  await page.locator('[data-action=course-practice]').click();
  const storage=await page.evaluate(()=>JSON.stringify(localStorage));
  for(const option of await page.locator('[data-answer]').all()){

@@ -7,8 +7,8 @@ import {createGameStore} from './cloud-game.js';
 
 export function createCloud(onChange) {
   let auth, db, authApi, fs, user=null, unsubscribe=()=>{}, pending=0, epoch=0, gameStore=null, avatarStore=null, vocabularyStore=null, stageStore=null;
-  let status='loading', message='正在檢查雲端設定', ready=false, remoteConfirmed=false, failure='';
-  const emit = extra => onChange({user,status,message,ready,pending,...extra});
+  let status='loading', message='正在檢查雲端設定', ready=false, remoteConfirmed=false, failure='', authResolved=false;
+  const emit = extra => onChange({user,status,message,ready,pending,authResolved,...extra});
   function updateStatus() {
     if(failure) {status='error';message=failure;}
     else if(!navigator.onLine) {status='offline';message=pending ? '離線・尚有未同步作答，請保持此頁開啟' : '離線模式・目前顯示本機快取';}
@@ -31,7 +31,7 @@ export function createCloud(onChange) {
       if(import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS==='true'){a.connectAuthEmulator(auth,'http://127.0.0.1:19099',{disableWarnings:true});f.connectFirestoreEmulator(db,'127.0.0.1',18087);}
       // Memory-only Firestore cache: do not leave another account's persistent SDK cache behind.
       a.onAuthStateChanged(auth, async next => {
-        const current=++epoch;
+        const current=++epoch;authResolved=true;
         unsubscribe();unsubscribe=()=>{};gameStore?.stop();gameStore=null;avatarStore?.stop();avatarStore=null;vocabularyStore?.stop();vocabularyStore=null;stageStore?.stop();stageStore=null;user=null;pending=0;ready=false;remoteConfirmed=false;failure='';
         if(next && !isAuthorized(next)) {
           status='error';message='此帳號沒有使用權限，請使用指定且已驗證的 Google 帳號。';emit({reset:true,game:null,gameReady:false,placement:null,preferences:null,preferencesReady:false});
