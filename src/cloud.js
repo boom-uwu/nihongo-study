@@ -1,6 +1,6 @@
 import { isAuthorized, cloudFields, validProgress, acceptSnapshot } from './progress.js';
 import * as gameCore from './game.js';
-import {createStageStore} from './cloud-stages.js';
+import {createLessonStore as createStageStore} from './cloud-stages.js';
 import {createVocabularyStore} from './cloud-vocabulary.js';
 import {createAvatarStore} from './cloud-avatar.js';
 import {createGameStore} from './cloud-game.js';

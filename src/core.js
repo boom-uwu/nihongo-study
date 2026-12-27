@@ -1,3 +1,4 @@
+import {checkStageBank} from './stage-bank.js';
 export function recordAttempt(progress, id, correct, now = Date.now()) {
   const previous = progress[id] || {attempts:0, correct:0};
   return {...progress, [id]: {attempts:previous.attempts+1, correct:previous.correct + (correct ? 1 : 0), lastCorrect:correct, lastReviewed:now}};
@@ -30,6 +31,7 @@ export function createQuiz(pool, count = 10, random = Math.random, distractors =
 export function answerQuiz(quiz, selected) {
   if (quiz.answers.length > quiz.index || quiz.index >= quiz.questions.length) return quiz;
   const q = quiz.questions[quiz.index];
+  if(q.type==='bank')return checkStageBank(quiz);
   if (!q.options.includes(selected)) return quiz;
   return {...quiz, answers:[...quiz.answers, {id:q.id, kind:q.kind||'kana', selected, correct:selected === (q.kind==='stage'?q.answer:q.kind==='vocabulary'?q.meaning:q.romaji)}]};
 }
@@ -41,7 +43,7 @@ export function checkQuiz(quiz) {
   return quiz ? answerQuiz(quiz, quiz.selected) : quiz;
 }
 export function nextQuestion(quiz) {
-  return quiz.index < quiz.questions.length && quiz.answers.length > quiz.index ? {...quiz, index:quiz.index+1, selected:undefined} : quiz;
+  return quiz.index < quiz.questions.length && quiz.answers.length > quiz.index ? {...quiz, index:quiz.index+1, selected:undefined,selectedTokens:[]} : quiz;
 }
 export function quizSummary(quiz) {
   const answered = quiz.answers.length;

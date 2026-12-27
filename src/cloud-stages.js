@@ -1,4 +1,5 @@
 import {validStageProgress,completeStageUnit} from './stages.js';
+export {createLessonStore} from './cloud-stage-lessons.js';
 export function createStageStore({fs,db,uid,emit,isOnline=()=>navigator.onLine}){
  if(typeof uid!=='string'||!uid||uid.includes('/'))throw Error('無效帳號');
  let alive=true,ready=false,started=false,stop=()=>{};

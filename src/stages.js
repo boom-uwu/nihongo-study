@@ -1,4 +1,5 @@
 import {shuffle} from './core.js';
+export {stageLessons,lessonScaffold,createLessonQuiz,validateLessonContent} from './stage-lessons.js';
 // Original beginner material; no external dictionary, course or branded assets.
 // Kana throughout the exercises; guides supply common written forms and readings.
 const unit=(index,title,guide,rows)=>({index,title,guide,items:rows.map(([jp,romaji,meaning],i)=>({jp,romaji,meaning,concept:index===0?jp.split('を')[0]:index===2&&[4,5,6].includes(i)?'farewell':index===7&&[0,3].includes(i)?'kindness':jp}))});
