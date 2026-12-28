@@ -1,5 +1,5 @@
 // Local-only presentation preference. Never serialize application state or quiz drafts.
-const tabs=['basic','kana','stages','daily','advanced','exam','shop','profile','settings','help'];
+const tabs=['basic','kana','stages','teaching','daily','advanced','exam','shop','profile','settings','help'];
 export function validateNavigation(value){
  const fallback={version:1,tab:'basic'};
  if(!value||value.version!==1||!tabs.includes(value.tab))return fallback;

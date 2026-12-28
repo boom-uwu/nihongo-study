@@ -1,5 +1,6 @@
 // Original compact learning icons; no external or branded image assets.
 const shapes={
+ teaching:'<path d="M3 6q7-4 13 0 6-4 13 0v22q-7-4-13 0-6-4-13 0Z" fill="#a8ddc4"/><path d="M16 6v22M7 12h5m8 0h5M7 17h5m8 0h5" stroke="#396a54" stroke-width="2" stroke-linecap="round"/>',
  stages:'<path d="M3 28h26V18h-8V10h-8V3H3Z" fill="#b8ed49"/><path d="M7 23h3m7-8h3m-5-8h3" stroke="#436326" stroke-width="3" stroke-linecap="round"/>',
  basic:'<path fill="#ffc56a" d="M6 14h20v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path fill="#ff8a87" d="m3 15 11-12a3 3 0 0 1 4 0l11 12z"/><rect x="13" y="19" width="7" height="10" rx="2" fill="#835253"/>',
  kana:'<rect x="3" y="3" width="26" height="26" rx="8" fill="#75d6ee"/><text x="16" y="24" text-anchor="middle" font-size="23" font-weight="900" fill="#173844">あ</text>',

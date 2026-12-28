@@ -27,7 +27,7 @@ try {
   const toggle=page.getByRole('button',{name:'展開導覽'});assert.equal(await toggle.getAttribute('aria-expanded'),'false');
   await toggle.focus();await page.keyboard.press('Enter');assert.equal(await page.locator('.mobile-nav-toggle').getAttribute('aria-expanded'),'true');
   for(const id of (await page.locator('.mobile-nav-toggle').getAttribute('aria-controls')).split(' '))assert.equal(await page.locator(`#${id}`).count(),1);
-  assert.deepEqual(await visibleTabs(),['basic','kana','exam','stages','shop','more','profile']);
+  assert.deepEqual(await visibleTabs(),['basic','kana','exam','stages','teaching','shop','more','profile']);
   await page.locator('.sidebar [data-tab=kana]').click();assert.equal(await page.locator('.mobile-nav-toggle').getAttribute('aria-expanded'),'true','state persists through rerender');
   await page.locator('.sidebar [data-tab=profile]').click();await page.getByRole('heading',{name:'我的學習小檔案'}).waitFor();
   for(const tab of ['settings','help']){
@@ -44,7 +44,7 @@ try {
   await page.locator('[data-action=check]').click();assert.ok(await page.locator('[data-action=next]').isVisible());await page.locator('[data-action=next]').click();assert.match(await page.locator('.quiz-top').textContent(),/第 2/);
  }else{
   assert.equal(await page.locator('.mobile-nav-toggle').isVisible(),false);
-  assert.deepEqual(await visibleTabs(),['basic','kana','exam','stages','shop','more','profile']);
+  assert.deepEqual(await visibleTabs(),['basic','kana','exam','stages','teaching','shop','more','profile']);
   assert.ok(await page.locator('.topbar .account-button').isVisible());assert.ok(await page.locator('.topbar .cloud-state').isVisible());assert.ok(await page.locator('.status-message').isVisible());
   await page.screenshot({path:`${dir}/desktop-${width}.png`,animations:'disabled'});
  }
