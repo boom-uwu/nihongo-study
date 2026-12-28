@@ -1,7 +1,8 @@
 import {createLessonQuiz} from '../src/stages.js';
+export async function runtimeLessonQuiz(p,id){const key=Number(await p.locator('[data-stage-variant]').getAttribute('data-stage-variant'));return createLessonQuiz(id,()=>.5,key);}
 export async function openPrimer(p,id){await p.locator(`[data-stage-guide="${id}"]`).click();await p.locator(`[data-stage-practice="${id}"]`).click();}
 export async function answerLessonQuestion(p,id,index,{wrong=false,verify=false}={}){
- const q=createLessonQuiz(id).questions[index];
+ const q=(await runtimeLessonQuiz(p,id)).questions[index];
  if(await p.locator('[data-stage-teach]').count())await p.locator('[data-stage-teach]').click();
  if(q.type==='bank'){
   let tokens=[...q.answerTokens];if(wrong&&tokens.length>1)tokens.reverse();else if(wrong){const other=q.bank.find(t=>!tokens.includes(t.id));if(other)tokens=[other.id];}

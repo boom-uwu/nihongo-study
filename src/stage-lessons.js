@@ -1,12 +1,14 @@
 import {shuffle} from './core.js';
-// 100 original lexical entries; 50 lessons. Ten paths reuse five exercise templates,
-// not 500 independently authored sentences. Fixed scaffold is explicit and closed.
+import {cumulativeRound,LESSON_VARIANTS} from './stage-cumulative.js';
+export {LESSON_VARIANTS};
+// 100 original lexical entries; 50 lessons. Closed cumulative templates and four
+// bounded run keys, not 500 independently authored sentences. Scaffold is closed.
 export const lessonScaffold=[
  ['を ください。','o kudasai','請給我……。'],['です。','desu','是……。'],
  ['は','wa','主題助詞'],['が','ga','主語／喜好對象助詞'],['の','no','所屬'],['な','na','な形容詞接名詞'],
  ['わたし','watashi','我'],['これ','kore','這個（物品）'],['それ','sore','那個（靠近對方的物品）'],['ここ','koko','這裡'],
  ['では ありません。','dewa arimasen','不是……（名詞句）'],['ですか。','desu ka','是……嗎？'],
- ['はい','hai','是的'],['いいえ','iie','不／不是'],['どこですか。','doko desu ka','在哪裡？']
+ ['はい','hai','是的'],['いいえ','iie','不／不是'],['どこですか。','doko desu ka','在哪裡？'],['と','to','和（列舉）']
 ].map(([jp,romaji,meaning],i)=>({id:`scaffold-${i+1}`,jp,romaji,meaning}));
 // Each row: two new entries in this lesson. All exercise surfaces use these
 // entries, confirmed earlier entries, or the above starter grammar only.
@@ -122,13 +124,14 @@ function examples(l){
 }
 for(const l of stageLessons)l.examples=examples(l);
 const grammarTokens=[
+ ['と','to','和（列舉）','と'],
  ['です','desu','是／禮貌句尾','です'],['を','o','受詞助詞（讀 o）','お'],['ください','kudasai','請給我','ください'],
  ['は','wa','主題助詞（讀 wa）','わ'],['が','ga','主語／喜好對象助詞','が'],['の','no','的／所屬','の'],['な','na','形容詞接名詞','な'],
  ['では','dewa','名詞否定的連接','でわ'],['ありません','arimasen','不是（與 では 連用）','ありません'],
  ['はい','hai','是的','はい'],['いいえ','iie','不／不是','いいえ'],
  ['わたし','watashi','我','わたし'],['これ','kore','這個（物品）','これ'],['ここ','koko','這裡','ここ'],['どこ','doko','哪裡','どこ'],['か','ka','問句','か']
 ].map(([jp,romaji,meaning,speech])=>({jp,romaji,meaning,speech,grammar:true}));
-function sentenceTokens(l,p){
+export function sentenceTokens(l,p){
  const eligible=allWords.slice(0,(l.index+1)*2).map(w=>({...w,speech:w.jp}));
  const tokens=[...eligible,...grammarTokens].sort((a,b)=>b.jp.length-a.jp.length),result=[];
  const text=p.jp.replace(/[。？！、]/g,' ').trim();let pos=0;
@@ -136,18 +139,18 @@ function sentenceTokens(l,p){
  return result;
 }
 function bankQuestion(l,p,i,random,teaching){
- const bank=sentenceTokens(l,p).map((t,n)=>({...t,id:`s1-l${l.index+1}-q${i+1}-token${n+1}`}));
+ const bank=sentenceTokens(l,p).map((t,n)=>({...t,...(!t.grammar?{wordId:t.id}:{}),id:`s1-l${l.index+1}-q${i+1}-token${n+1}`}));
  // Given openings make this an explicit sentence-pattern completion, not an
  // unrestricted translation. Natural topic-switch paraphrases cannot be marked
  // wrong merely for moving a topic: the topic is supplied, outside the blanks.
- let fixedPrefix='';const topic=bank.findIndex(t=>t.grammar&&t.jp==='は');
- if(topic>0)fixedPrefix=bank.splice(0,topic+1).map(t=>t.jp).join('');
+ let fixedPrefix='';const firstSentenceLength=sentenceTokens(l,{jp:p.jp.split('。')[0]}).length;const topic=bank.findIndex((t,n)=>n<firstSentenceLength&&t.grammar&&t.jp==='は');
+ if(topic>0)fixedPrefix=bank.splice(0,topic+1).map(t=>t.jp).join(' ');
  else if(bank[0]?.grammar&&['はい','いいえ'].includes(bank[0].jp))fixedPrefix=bank.shift().jp+'、';
  const answerTokens=bank.map(t=>t.id);
  // A same-lesson, semantically distinct alternative; never unintroduced words.
- const other=l.words.find(w=>!p.wordIds.includes(w.id));if(other)bank.push({...other,speech:other.jp,id:`s1-l${l.index+1}-q${i+1}-distractor`});
+ const other=l.words.find(w=>!p.wordIds.includes(w.id));if(other)bank.push({...other,wordId:other.id,speech:other.jp,id:`s1-l${l.index+1}-q${i+1}-distractor`});
  const shuffled=shuffle(bank,random);
- return {id:`stage1-lesson${l.index+1}-q${i+1}`,kind:'stage',type:'bank',fixedPrefix,contextLabels:p.contextLabels||null,prompt:p.contextLabels?'依情境先後，將兩句招呼填入空格。':fixedPrefix?'依給定的開頭，依序填出日語。':'依序點選詞塊，填出日語。',symbol:p.meaning,reading:'',speech:'',answer:p.jp,optionLanguage:'ja',options:[],bank:shuffled,answerTokens,wordIds:[...new Set([...p.wordIds,...(other?[other.id]:[])])],solution:{jp:p.jp,romaji:p.romaji,meaning:p.meaning},explanation:`${p.jp} · ${p.romaji} → ${p.meaning}`,teaching};
+ return {id:`stage1-lesson${l.index+1}-q${i+1}`,kind:'stage',type:'bank',fixedPrefix,contextLabels:p.contextLabels||null,prompt:p.contextLabels?'依標示情境的先後順序，填入兩個表達。':p.ordered?'依中文列出的項目順序，填出日語。':fixedPrefix?'依給定的開頭，依序填出日語。':'依序點選詞塊，填出日語。',symbol:p.meaning,reading:'',speech:'',answer:p.jp,optionLanguage:'ja',options:[],bank:shuffled,answerTokens,wordIds:[...new Set([...p.wordIds,...(other?[other.id]:[])])],solution:{jp:p.jp,romaji:p.romaji,meaning:p.meaning},explanation:`${p.jp} · ${p.romaji} → ${p.meaning}`,teaching};
 }
 function lessonRound(l,round){
  if(l.unitIndex===2){
@@ -161,22 +164,27 @@ function lessonRound(l,round){
  });
  return l.examples;
 }
-export function createLessonQuiz(index,random=Math.random){
+export function createLessonQuiz(index,random=Math.random,variantKey=0){
+ if(!LESSON_VARIANTS.includes(variantKey))throw Error('關卡變式無效');
+ // The legacy second argument is retained for callers, never used for content.
+ // A separate local shuffle stream makes the entire bounded key reproducible.
+ let shuffleState=((index+1)*2654435761+variantKey)>>>0;
+ random=()=>{shuffleState=(Math.imul(shuffleState,1664525)+1013904223)>>>0;return shuffleState/4294967296;};
  const l=stageLessons[index];if(!l)throw Error('關卡尚未開放');const questions=[];
  for(let mode=0;mode<2;mode++)for(let i=0;i<2;i++){
   const p=l.words[i],other=l.words[1-i],reverse=mode===1,key=reverse?'jp':'meaning';
   questions.push({id:`stage1-lesson${index+1}-q${questions.length+1}`,kind:'stage',type:'choice',prompt:reverse?'選出符合中文的單詞。':'這個日語詞的中文意思是？',symbol:reverse?p.meaning:p.jp,reading:reverse?'':p.romaji,answer:p[key],optionLanguage:reverse?'ja':'zh',speech:reverse?'':p.jp,solution:{jp:p.jp,romaji:p.romaji,meaning:p.meaning},explanation:`${p.jp} · ${p.romaji} → ${p.meaning}`,wordIds:l.words.map(w=>w.id),options:shuffle([p[key],other[key]],random)});
  }
  for(let round=0;round<3;round++){
-  const phrases=lessonRound(l,round);
-  const explanation=l.unitIndex===0?[ '名詞＋です：禮貌地說「是……」。先看例句，再填詞塊。','名詞＋を＋ください：請給我……。を 是受詞助詞，讀 o；ください 是禮貌請求。','これ＋は＋名詞＋です：這是……。これ 指這個物品；は 是主題助詞，讀 wa。'][round]:l.unitIndex===2?'固定招呼語依情境選用，不拆成假詞、也不硬加 です。依第1、第2情境先後，將兩句已學招呼放入對應空格。':l.unitIndex===5?[l.guide,'名詞＋ですか：禮貌詢問「是……嗎？」；先看例句，再依中文填詞。','練習名詞問句的回答：はい 表示肯定，いいえ 表示否定；再把名詞與肯定／否定句尾填完整。'][round]:l.guide;
+  const phrases=cumulativeRound(l,round,variantKey,stageLessons,lessonRound(l,round));
+  const explanation=l.unitIndex===0?[ '名詞＋です：禮貌地說「是……」。先看例句，再填詞塊。','名詞＋を＋ください：請給我……。を 是受詞助詞，讀 o；ください 是禮貌請求。','名詞＋と＋名詞＋を＋ください：請給我兩個項目。と 表示和；請依中文列出的順序填詞。'][round]:l.unitIndex===2?'固定招呼語依情境選用，不拆成假詞、也不硬加 です。依第1、第2情境先後，將兩句已學招呼放入對應空格。':l.unitIndex===5?[l.guide,'名詞＋ですか：禮貌詢問「是……嗎？」；先看例句，再依中文填詞。','練習名詞問句的回答：はい 表示肯定，いいえ 表示否定；再把名詞與肯定／否定句尾填完整。'][round]:l.guide;
   const usedGrammar=new Set(phrases.flatMap(p=>sentenceTokens(l,p).filter(t=>t.grammar).map(t=>t.jp)));
   const teach={explanation,examples:l.unitIndex===2?l.examples:phrases,tokens:grammarTokens.filter(t=>usedGrammar.has(t.jp))};
   for(let i=0;i<2;i++)questions.push(bankQuestion(l,phrases[i],questions.length,random,i===0?teach:null));
  }
- return {context:'stage',unitIndex:l.unitIndex,lessonIndex:l.lessonIndex,lessonId:index,index:0,answers:[],selectedTokens:[],taught:[],questions,newWordIds:l.words.map(w=>w.id)};
+ return {context:'stage',variantKey,unitIndex:l.unitIndex,lessonIndex:l.lessonIndex,lessonId:index,index:0,answers:[],selectedTokens:[],taught:[],questions,newWordIds:l.words.map(w=>w.id)};
 }
-export function validateLessonContent(){
+export function validateLessonContent(factory=createLessonQuiz){
  const errors=[],seen=new Set(),surfaces=new Set();
  const punctuation=/[\s。、？！?！,・「」]/g;
  for(const l of stageLessons){
@@ -186,9 +194,26 @@ export function validateLessonContent(){
   const tokens=[...eligible.map(w=>w.jp),...lessonScaffold.map(s=>s.jp),...grammarTokens.map(t=>t.jp),'です','。','な','か','を','ください','では','ありません','は','が','の'].sort((a,b)=>b.length-a.length);
   const check=text=>{const s=text.replace(punctuation,''),parts=tokens.map(t=>t.replace(punctuation,'')),memo=new Map();const valid=pos=>{if(pos===s.length)return true;if(memo.has(pos))return memo.get(pos);const ok=parts.some(t=>t&&s.startsWith(t,pos)&&valid(pos+t.length));memo.set(pos,ok);return ok;};if(!valid(0))errors.push(`lesson ${l.index}: undeclared Japanese ${s}`);};
   for(const p of l.examples){check(p.jp);for(const id of p.wordIds)if(!seen.has(id))errors.push(`future word ${id}`);}
-  for(const q of createLessonQuiz(l.index).questions){
+  const lexical=text=>{
+   try{const ts=sentenceTokens(stageLessons[49],{jp:text});for(const t of ts)if(!t.grammar&&!seen.has(t.id))errors.push(`future surface ${t.id}`);return ts;}
+   catch{errors.push(`lesson ${l.index}: undeclared Japanese ${text}`);return [];}
+  };
+  const exactIds=(text,ids)=>{const actual=[...new Set(lexical(text).filter(t=>!t.grammar).map(t=>t.id))].sort();if(JSON.stringify(actual)!==JSON.stringify([...new Set(ids)].sort()))errors.push(`lexical IDs ${text}`);};
+  const checkPhrase=p=>{check(p.jp);exactIds(p.jp,p.wordIds);const ts=lexical(p.jp),norm=s=>s.replace(/[\s/,.、。]/g,'');if(norm(ts.map(t=>t.romaji).join(' '))!==norm(p.romaji))errors.push(`romaji ${p.jp}`);};
+  l.examples.forEach(checkPhrase);
+  for(const key of LESSON_VARIANTS)for(const q of factory(l.index,()=>.5,key).questions){
+   const solutionTokens=lexical(q.solution.jp);checkPhrase({...q.solution,wordIds:solutionTokens.filter(t=>!t.grammar).map(t=>t.id)});
+   if(q.contextLabels){const expressions=q.solution.jp.split(/[。！？]/).filter(s=>s.trim()),norm=s=>s.replace(/\s/g,'');if(expressions.length!==2||!norm(expressions[0]||'').startsWith(norm(q.fixedPrefix)))errors.push(`expression boundary ${q.id}`);}
+   if(q.type==='bank'){
+    exactIds(q.fixedPrefix+' '+q.bank.map(t=>t.jp).join(' '),q.wordIds);
+    for(const t of q.bank){const ts=lexical(t.jp);if(ts.length!==1||(!t.grammar&&(ts[0]?.id!==t.wordId||!seen.has(t.wordId)))||(t.grammar&&!ts[0]?.grammar)||ts[0]?.romaji!==t.romaji||ts[0]?.speech!==t.speech)errors.push(`lexical token ${q.id} ${t.id}`);}
+    const rebuilt=q.fixedPrefix+q.answerTokens.map(id=>q.bank.find(t=>t.id===id)?.jp||'').join('');
+    const norm=s=>s.replace(/[\s。、]/g,'');if(norm(rebuilt)!==norm(q.answer))errors.push(`bank answer ${q.id}`);
+    q.teaching?.examples.forEach(checkPhrase);
+   }
+
    if(q.type==='bank'){q.bank.forEach(t=>check(t.jp));if(new Set(q.bank.map(t=>t.id)).size!==q.bank.length)errors.push(`duplicate occurrence ${q.id}`);if(q.teaching)q.teaching.examples.forEach(p=>check(p.jp));}
-   else {if(new Set(q.options).size!==q.options.length||q.options.filter(o=>o===q.answer).length!==1)errors.push(`ambiguous ${q.id}`);if(q.speech)check(q.symbol);if(q.optionLanguage==='ja')q.options.forEach(check);}
+   else {if(new Set(q.options).size!==q.options.length||q.options.filter(o=>o===q.answer).length!==1)errors.push(`ambiguous ${q.id}`);if(q.speech){check(q.symbol);lexical(q.symbol);}if(q.optionLanguage==='ja')q.options.forEach(o=>{check(o);lexical(o);});}
    q.wordIds.forEach(id=>{if(!seen.has(id))errors.push(`future distractor ${id}`);});
   }
  }

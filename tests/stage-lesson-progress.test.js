@@ -43,7 +43,7 @@ test('quiz new-word attributes never contain meanings across all 50 lessons; tea
   const guide=stagesView({stages:{completedLessons:l.index},stagePage:'guide',stageLesson:l.index},'');
   assert.ok(spans(guide).some(s=>s.includes('新字：')));
  }
- assert.ok(count>500);
+ assert.equal(count,100,'exactly two first-question words per lesson');
 });
 
 test('existing stage prompt audio is one accessible icon left of the Japanese word, never in bank',async()=>{

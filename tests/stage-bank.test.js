@@ -13,7 +13,7 @@ test('ordered bank fills next slot, undo/reorder stable duplicates, clear, check
  q=checkQuiz(q);assert.equal(q.answers.length,5);assert.equal(q.answers[4].correct,false);assert.equal(checkQuiz(q),q);q=nextQuestion(q);assert.equal(q.index,5);assert.deepEqual(q.selectedTokens,[]);
 });
 test('two-token banks allow both random orders instead of giving a fixed reverse-answer cue',()=>{
- const same=createLessonQuiz(10,()=>.99999).questions[4],reversed=createLessonQuiz(10,()=>0).questions[4];assert.deepEqual(same.bank.map(t=>t.id),same.answerTokens);assert.deepEqual(reversed.bank.map(t=>t.id),[...reversed.answerTokens].reverse());
+ const orders=[0,1,2,3].map(key=>{const q=createLessonQuiz(10,()=>.5,key).questions[4];return q.bank.map(t=>t.id).join('|')===q.answerTokens.join('|')?'same':'reversed';});assert.deepEqual(new Set(orders),new Set(['same','reversed']));
 });
 test('bank duplicate occurrences retain separate IDs and accept interchangeable identical words',()=>{
  const q={context:'stage',index:0,answers:[],selectedTokens:[],questions:[{id:'duplicates',type:'bank',bank:[{id:'one',jp:'の'},{id:'two',jp:'の'}],answerTokens:['one','two']}]};let x=bank.pickStageToken(q,'one');assert.equal(bank.pickStageToken(x,'one'),x);x=bank.pickStageToken(x,'two');assert.equal(checkQuiz(x).answers[0].correct,true);x=bank.removeStageToken(x,'one');assert.deepEqual(x.selectedTokens,['two']);x=bank.pickStageToken(x,'one');assert.equal(checkQuiz(x).answers[0].correct,true);assert.deepEqual(bank.clearStageTokens(x).selectedTokens,[]);

@@ -18,7 +18,9 @@
 [data-theme=light] .stage-new-word{color:#7636a5}
 .stage-reading,.vocabulary-romaji,.phrase-reading{overflow-wrap:anywhere}
 .stage-word-tooltip{position:fixed;z-index:10000;box-sizing:border-box;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;overflow-wrap:anywhere;border:2px solid var(--lime);border-radius:14px;padding:8px 12px;background:var(--surface);color:var(--ink);box-shadow:0 5px 16px #0003;font-size:14px;line-height:1.5;font-weight:600}
-.stage-question-prompt{display:flex;align-items:center;justify-content:center;gap:12px;margin:24px 0;min-width:0}.stage-question-prompt>.quiz-symbol{min-width:0;margin:0;overflow-wrap:anywhere}.stage-question-audio{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:8px}.stage-question-audio svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* Equal side rails center the Japanese text, not the speaker + word group.
+   Balance each lexical sparkle gutter so text-node bounds remain centered too. */
+.stage-question-prompt{display:grid;grid-template-columns:44px minmax(0,max-content) 44px;justify-content:center;align-items:center;gap:12px;margin:24px 0;min-width:0}.stage-question-prompt>.quiz-symbol{min-width:0;margin:0;overflow-wrap:anywhere}.stage-quiz .stage-question-prompt .quiz-symbol .stage-new-word[data-word-id]{padding-right:22px}.stage-question-audio{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:8px}.stage-question-audio svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .stage-new-word[tabindex]:focus-visible{outline:2px solid var(--lime);outline-offset:4px;border-radius:4px}
 /* Original four-point pair. Empty generated shapes never enter copy/TTS or focus order.
    Reserve a left gutter per lexical span, including adjacent words in one choice/token.
