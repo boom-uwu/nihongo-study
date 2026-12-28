@@ -8,17 +8,17 @@ test('content validator rejects concealed future Japanese even with unchanged de
  assert.deepEqual(lessons.validateLessonContent(),[]);
 });
 test('teaching explains actual grammatical tokens, never は inside ごはん as a particle',()=>{
- const q=lessons.createLessonQuiz(0).questions;assert.deepEqual(q[4].teaching.tokens.map(t=>t.jp),['です']);assert.deepEqual(q[6].teaching.tokens.map(t=>t.jp).sort(),['を','ください'].sort());assert.deepEqual(q[8].teaching.tokens.map(t=>t.jp).sort(),['と','を','ください'].sort());
+ const q=lessons.createLessonQuiz(0).questions;assert.deepEqual(q[4].teaching.tokens.map(t=>t.jp),['です']);assert.deepEqual(q[6].teaching.tokens.map(t=>t.jp).sort(),['を','ください'].sort());assert.deepEqual(q[8].teaching.tokens.map(t=>t.jp).sort(),['これ','は','です','と','を','ください'].sort());assert.ok(!q[6].teaching.tokens.some(t=>t.jp==='は'));
 });
 test('identity/ownership banks fix the taught opening so natural alternate full-sentence topic orders are not falsely graded',()=>{
  for(const id of [20,30,35,45]){const q=lessons.createLessonQuiz(id).questions.find(x=>x.type==='bank'&&x.solution.jp.includes('は '));assert.equal(typeof q.fixedPrefix,'string','bank needs a real given opening');assert.ok(q.fixedPrefix.endsWith('は'));assert.ok(!q.bank.some(t=>t.jp==='は'||t.jp==='これ'||t.jp==='ここ'),'given topic is not reorderable in the bank');assert.ok(q.answerTokens.length>=2);}
- const q=lessons.createLessonQuiz(25).questions[8];assert.equal(q.fixedPrefix,'はい、');
+ const q=lessons.createLessonQuiz(25).questions.find(q=>q.solution.jp.startsWith('はい'));assert.equal(q.fixedPrefix,'はい、');
 });
 test('greeting practice is a real two-slot contextual word bank, not whole-answer MC disguised as a blank',()=>{
- for(let id=10;id<15;id++)for(const q of lessons.createLessonQuiz(id).questions.slice(4)){assert.equal(q.answerTokens.length,2);assert.equal(q.contextLabels.length,2);assert.equal(q.bank.length,id===10?2:3,'one prior greeting plus current greeting and current distractor');assert.ok(q.teaching===null||q.teaching.explanation.includes('情境'));}
+ for(let id=10;id<15;id++)for(const key of [0,1,2,3]){const banks=lessons.createLessonQuiz(id,()=>.5,key).questions.slice(4),greetings=banks.filter(q=>q.contextLabels);assert.equal(greetings.length,1,'one honest current greeting pair; other banks retrieve older units');for(const q of greetings){assert.equal(q.answerTokens.length,2);assert.equal(q.contextLabels.length,2);assert.equal(q.bank.length,2);assert.ok(q.bank.every(t=>!t.grammar));}}
 });
 test('negative-sentence topic progresses through noun negation, questions and actual yes/no answers',()=>{
- for(let id=25;id<30;id++){const q=lessons.createLessonQuiz(id).questions;assert.match(q[4].solution.jp,/では ありません/);assert.match(q[6].solution.jp,/ですか/);assert.match(q[8].solution.jp,/^はい/);assert.match(q[9].solution.jp,/^いいえ/);assert.match(q[8].teaching.explanation,/回答|回應/);}
+ for(let id=25;id<30;id++){const q=lessons.createLessonQuiz(id).questions;assert.match(q[4].solution.jp,/では ありません/);assert.match(q[5].solution.jp,/ですか/);assert.match(q[6].solution.jp,/^はい/);assert.match(q[7].solution.jp,/^いいえ/);assert.ok(q[8].solution.jp!==q[6].solution.jp,'last banks are earlier UNIT retrieval');}
 });
 test('Stage1 has five controlled lessons per unit and ten checked paths per lesson',()=>{
  assert.equal(typeof lessons.createLessonQuiz,'function','granular lesson factory required');

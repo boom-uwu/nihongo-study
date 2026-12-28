@@ -3,7 +3,7 @@ import './style.css';
 import './stages.css';
 import {displayRomaji} from './romaji-display.js';
 import {refreshNewWordTooltips} from './new-word-tooltip.js';
-import {ackStageTeaching,pickStageToken,removeStageToken,clearStageTokens} from './stage-bank.js';
+import {pickStageToken,removeStageToken,clearStageTokens} from './stage-bank.js';
 import {createLessonQuiz} from './stages.js';
 import {completeStageLesson,readGuestLessonProgress,GUEST_LESSONS,mergeLessonProgress} from './stage-lesson-progress.js';
 import {stagesView,stageQuizView} from './stages-view.js';
@@ -375,7 +375,6 @@ document.addEventListener('click',event=>{
  if(button.dataset.chartPractice){startQuiz(kana.filter(k=>k.script===state.script&&k.group===button.dataset.chartPractice));return;}
  if(button.dataset.group){state.group=button.dataset.group;render();return;}
  if(button.dataset.kana){const k=kana.find(k=>k.id===button.dataset.kana);if(k)speak(kanaPronunciation(k));return;}
- if(button.hasAttribute('data-stage-teach')){if(state.quiz?.context==='stage'){state.quiz=ackStageTeaching(state.quiz);render();}return;}
  if(button.hasAttribute('data-bank-pick')){const before=state.quiz,next=pickStageToken(before,button.dataset.bankPick);if(next!==before){const token=before.questions[before.index].bank.find(t=>t.id===button.dataset.bankPick);state.quiz=next;render();if(token)speak(token.speech);}return;}
  if(button.hasAttribute('data-bank-remove')){state.quiz=removeStageToken(state.quiz,button.dataset.bankRemove);render();return;}
  if(button.hasAttribute('data-bank-clear')){state.quiz=clearStageTokens(state.quiz);render();return;}

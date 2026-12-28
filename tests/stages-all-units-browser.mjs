@@ -9,7 +9,7 @@ try{
   await p.locator('.stage-primer [data-pronounce]').first().click();assert.deepEqual(await p.evaluate(()=>spoken.at(-1)),{text:stageLessons[lesson].words[0].jp,lang:'ja-JP'});await p.locator(`[data-stage-practice="${lesson}"]`).click();
   const questions=(await runtimeLessonQuiz(p,lesson)).questions;
   for(let i=0;i<10;i++){
-   const q=questions[i];if(q.teaching){assert.equal(await p.locator('.stage-teaching').count(),1);assert.equal(await p.locator('[data-action=check]').count(),0);await p.locator('[data-stage-teach]').click();}
+   const q=questions[i];assert.equal(await p.locator('.stage-teaching,[data-stage-teach]').count(),0);assert.equal(await p.locator('[data-action=check]').count(),1);
    const before=await p.evaluate(()=>spoken.length);
    if(q.type==='bank'){
     bank++;if(q.fixedPrefix){assert.equal(await p.locator('.stage-fixed-prefix').textContent(),q.fixedPrefix);assert.match(await p.locator('.stage-bank .muted').first().textContent(),/開頭已給定/);}assert.equal(await p.locator('.stage-reading:visible').count(),0,'no whole ordered romaji answer above blanks');
@@ -25,5 +25,5 @@ try{
   assert.equal((await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),GUEST_LESSONS)).completedLessons,lesson+1);assert.match(await p.locator('.stage-result').textContent(),/0 \/ 10/);
  }
  assert.equal(checked,500);assert.equal(choice,200);assert.equal(bank,300);assert.equal(await p.locator('[data-stage-next]').count(),0);await p.locator('[data-action=stage-return]').click();assert.equal(await p.locator('.stage-unit.done').count(),10);assert.equal(await p.locator('.lesson-node.done').count(),50);await p.locator('[data-action=stage-overview]').click();assert.equal(await p.locator('.stage-percent').textContent(),'100%');assert.equal(await p.locator('.stage-card:disabled').count(),7);assert.deepEqual(errors,[]);
- console.log('PASS 50 lessons / 500 real checked answers: 200 lexical MC + 300 token-bank paths; all intentionally wrong still complete. Two-word primers, TTS exact tokens/Chinese silence, first-question-only markers, teaching gates, guest denied-write retry and stages2–8 locked. Template-derived, NOT 500 authored sentences.');
+ console.log('PASS 50 lessons / 500 real checked answers: 200 lexical MC + 300 token-bank paths; all intentionally wrong still complete. Two-word primers, TTS exact tokens/Chinese silence, first-question-only markers, no teaching gates, guest denied-write retry and stages2–8 locked. Template-derived, NOT 500 authored sentences.');
 }finally{await browser.close();}

@@ -1,9 +1,9 @@
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '/root/nihongo-tools/node_modules/@firebase/rules-unit-testing/dist/esm/index.esm.js';import * as sdk from '/root/nihongo-tools/node_modules/firebase/firestore/dist/index.mjs';import fs from 'node:fs';import assert from 'node:assert/strict';
-import {createLessonStore} from '../src/cloud-stages.js';import {createLessonQuiz} from '../src/stages.js';import {ackStageTeaching,pickStageToken} from '../src/stage-bank.js';import {selectQuiz,checkQuiz,nextQuestion} from '../src/core.js';
+import {createLessonStore} from '../src/cloud-stages.js';import {createLessonQuiz} from '../src/stages.js';import {pickStageToken} from '../src/stage-bank.js';import {selectQuiz,checkQuiz,nextQuestion} from '../src/core.js';
 const env=await initializeTestEnvironment({projectId:'demo-nihongo-rules',firestore:{host:'127.0.0.1',port:18087,rules:fs.readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}}),claims={email:'cscscs62066206@gmail.com',email_verified:true},uid='five-lessons-owner',path=`users/${uid}/learning/stage1-lessons-v2`,legacy=`users/${uid}/learning/stage1`;
 const a=env.authenticatedContext(uid,claims).firestore(),b=env.authenticatedContext(uid,claims).firestore(),v=n=>({version:2,completedLessons:n,updatedAt:sdk.serverTimestamp()});
 const wait=async fn=>{const end=Date.now()+15000;while(!fn()){if(Date.now()>end)throw Error('listener timeout');await new Promise(r=>setTimeout(r,20));}};
-const finished=id=>{let q=createLessonQuiz(id);for(let i=0;i<10;i++){const x=q.questions[i];if(x.type==='bank'){q=ackStageTeaching(q);for(const id of x.answerTokens)q=pickStageToken(q,id);}else q=selectQuiz(q,x.answer);q=nextQuestion(checkQuiz(q));}return q;};
+const finished=id=>{let q=createLessonQuiz(id);for(let i=0;i<10;i++){const x=q.questions[i];if(x.type==='bank'){for(const id of x.answerTokens)q=pickStageToken(q,id);}else q=selectQuiz(q,x.answer);q=nextQuestion(checkQuiz(q));}return q;};
 let one,two;
 try{
  await env.clearFirestore();await assertSucceeds(sdk.getDoc(sdk.doc(a,path)));

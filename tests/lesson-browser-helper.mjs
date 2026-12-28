@@ -3,7 +3,7 @@ export async function runtimeLessonQuiz(p,id){const key=Number(await p.locator('
 export async function openPrimer(p,id){await p.locator(`[data-stage-guide="${id}"]`).click();await p.locator(`[data-stage-practice="${id}"]`).click();}
 export async function answerLessonQuestion(p,id,index,{wrong=false,verify=false}={}){
  const q=(await runtimeLessonQuiz(p,id)).questions[index];
- if(await p.locator('[data-stage-teach]').count())await p.locator('[data-stage-teach]').click();
+ if(await p.locator('[data-stage-teach],.stage-teaching').count())throw Error('mandatory teaching gate returned');
  if(q.type==='bank'){
   let tokens=[...q.answerTokens];if(wrong&&tokens.length>1)tokens.reverse();else if(wrong){const other=q.bank.find(t=>!tokens.includes(t.id));if(other)tokens=[other.id];}
   for(const token of tokens)await p.locator(`[data-bank-pick="${token}"]`).click();

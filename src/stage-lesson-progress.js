@@ -27,7 +27,6 @@ export function completeStageLesson(completed,quiz){
   if(c.type==='bank'){
    const byId=bank=>[...bank].sort((a,b)=>a.id.localeCompare(b.id));
    if(JSON.stringify(q.answerTokens)!==JSON.stringify(c.answerTokens)||JSON.stringify(byId(q.bank))!==JSON.stringify(byId(c.bank))||JSON.stringify(q.teaching)!==JSON.stringify(c.teaching))throw Error('詞塊題目不一致。');
-   if(c.teaching&&!quiz.taught?.includes(i))throw Error('請先學習句型。');
    const selected=a.selectedTokens;
    if(!Array.isArray(selected)||selected.length!==c.answerTokens.length||new Set(selected).size!==selected.length||selected.some(id=>!c.bank.some(t=>t.id===id)))throw Error('詞塊作答尚未確認。');
    const jp=selected.map(id=>c.bank.find(t=>t.id===id).jp),expected=c.answerTokens.map(id=>c.bank.find(t=>t.id===id).jp);

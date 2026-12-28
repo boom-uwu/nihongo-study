@@ -6,7 +6,7 @@ test('ordered bank fills next slot, undo/reorder stable duplicates, clear, check
  let q=createLessonQuiz(0,()=>.4);assert.ok(q.questions.slice(0,4).every(x=>x.type!=='bank'));assert.ok(q.questions.slice(4).every(x=>x.type==='bank'));
  for(let i=0;i<4;i++)q=nextQuestion(checkQuiz(selectQuiz(q,q.questions[i].answer)));
  assert.equal(q.index,4);assert.equal(checkQuiz(q),q);
- q=bank.ackStageTeaching(q);const x=q.questions[4];
+ const x=q.questions[4];
  for(const id of x.answerTokens)q=bank.pickStageToken(q,id);
  assert.equal(q.answers.length,4);assert.equal(q.selectedTokens.length,x.answerTokens.length);
  const first=q.selectedTokens[0];q=bank.removeStageToken(q,first);assert.ok(!q.selectedTokens.includes(first));q=bank.pickStageToken(q,first);
@@ -20,5 +20,5 @@ test('bank duplicate occurrences retain separate IDs and accept interchangeable 
 });
 test('bank canonical order succeeds; incomplete no grading and full romaji not in prompt',()=>{
  let q=createLessonQuiz(0);for(let i=0;i<4;i++)q=nextQuestion(checkQuiz(selectQuiz(q,q.questions[i].answer)));
- q=bank.ackStageTeaching(q);const x=q.questions[q.index];for(const id of x.answerTokens)q=bank.pickStageToken(q,id);assert.equal(checkQuiz(q).answers[4].correct,true);assert.equal(x.reading,'');assert.ok(x.bank.every(t=>t.id&&t.jp&&t.romaji&&t.speech));
+ const x=q.questions[q.index];for(const id of x.answerTokens)q=bank.pickStageToken(q,id);assert.equal(checkQuiz(q).answers[4].correct,true);assert.equal(x.reading,'');assert.ok(x.bank.every(t=>t.id&&t.jp&&t.romaji&&t.speech));
 });

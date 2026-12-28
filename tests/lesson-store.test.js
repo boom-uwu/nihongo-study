@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as module from '../src/cloud-stages.js';
-import {ackStageTeaching,pickStageToken} from '../src/stage-bank.js';
+import {pickStageToken} from '../src/stage-bank.js';
 import {createLessonQuiz} from '../src/stages.js';import {selectQuiz,checkQuiz,nextQuestion} from '../src/core.js';
-const finished=id=>{let q=createLessonQuiz(id);for(let i=0;i<10;i++){const x=q.questions[i];if(x.type==='bank'){q=ackStageTeaching(q);for(const id of x.answerTokens)q=pickStageToken(q,id);}else q=selectQuiz(q,x.answer);q=nextQuestion(checkQuiz(q));}return q;};
+const finished=id=>{let q=createLessonQuiz(id);for(let i=0;i<10;i++){const x=q.questions[i];if(x.type==='bank'){for(const id of x.answerTokens)q=pickStageToken(q,id);}else q=selectQuiz(q,x.answer);q=nextQuestion(checkQuiz(q));}return q;};
 const snapshot=data=>({metadata:{fromCache:false,hasPendingWrites:false},exists:()=>!!data,data:()=>data});
 function fixture(old,newer){const callbacks={},writes=[],events=[];let alive=true,release;const docs={stage1:old,'stage1-lessons-v2':newer};const fs={doc:(db,...p)=>p.at(-1),serverTimestamp:()=>({toMillis:()=>123}),onSnapshot:(ref,opts,next)=>{callbacks[ref]=next;return()=>{};},runTransaction:async(db,fn)=>{const result=await fn({get:async ref=>snapshot(docs[ref]),set:(ref,d)=>writes.push([ref,d])});await new Promise(r=>release=r);return result;}};const store=module.createLessonStore({fs,db:{},uid:'a',emit:e=>events.push(e),isOnline:()=>alive});return {store,writes,events,start(){store.start();callbacks.stage1(snapshot(old));callbacks['stage1-lessons-v2'](snapshot(newer));},release:()=>release(),offline:()=>alive=false,next:(ref,d)=>callbacks[ref](snapshot(d)),deliver:(ref,s)=>callbacks[ref](s)};}
 test('new store waits for both confirmed docs, preserves legacy and only acknowledges granular transaction',async()=>{

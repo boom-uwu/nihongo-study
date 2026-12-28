@@ -182,7 +182,7 @@ export function createLessonQuiz(index,random=Math.random,variantKey=0){
   const teach={explanation,examples:l.unitIndex===2?l.examples:phrases,tokens:grammarTokens.filter(t=>usedGrammar.has(t.jp))};
   for(let i=0;i<2;i++)questions.push(bankQuestion(l,phrases[i],questions.length,random,i===0?teach:null));
  }
- return {context:'stage',variantKey,unitIndex:l.unitIndex,lessonIndex:l.lessonIndex,lessonId:index,index:0,answers:[],selectedTokens:[],taught:[],questions,newWordIds:l.words.map(w=>w.id)};
+ return {context:'stage',variantKey,unitIndex:l.unitIndex,lessonIndex:l.lessonIndex,lessonId:index,index:0,answers:[],selectedTokens:[],questions,newWordIds:l.words.map(w=>w.id)};
 }
 export function validateLessonContent(factory=createLessonQuiz){
  const errors=[],seen=new Set(),surfaces=new Set();
@@ -201,7 +201,15 @@ export function validateLessonContent(factory=createLessonQuiz){
   const exactIds=(text,ids)=>{const actual=[...new Set(lexical(text).filter(t=>!t.grammar).map(t=>t.id))].sort();if(JSON.stringify(actual)!==JSON.stringify([...new Set(ids)].sort()))errors.push(`lexical IDs ${text}`);};
   const checkPhrase=p=>{check(p.jp);exactIds(p.jp,p.wordIds);const ts=lexical(p.jp),norm=s=>s.replace(/[\s/,.、。]/g,'');if(norm(ts.map(t=>t.romaji).join(' '))!==norm(p.romaji))errors.push(`romaji ${p.jp}`);};
   l.examples.forEach(checkPhrase);
-  for(const key of LESSON_VARIANTS)for(const q of factory(l.index,()=>.5,key).questions){
+  for(const key of LESSON_VARIANTS){
+   let run;try{run=factory(l.index,()=>.5,key);}catch(e){errors.push(`lesson ${l.index}: undeclared Japanese / invalid factory ${e.message}`);continue;}
+   const banks=run.questions.filter(q=>q.type==='bank'),normAnswer=s=>s.replace(/[\s\p{P}]/gu,'');
+   if(new Set(banks.map(q=>normAnswer(q.solution.jp))).size!==6)errors.push(`lesson ${l.index}/${key}: duplicate bank answers`);
+   if(l.unitIndex>0){
+    const retrieval=banks.filter(q=>lexical(q.answerTokens.map(id=>q.bank.find(t=>t.id===id)?.jp||'').join(' ')).some(t=>!t.grammar&&stageLessons.find(x=>x.words.some(w=>w.id===t.id))?.unitIndex<l.unitIndex));
+    if(retrieval.length<2)errors.push(`lesson ${l.index}/${key}: prior unit retrieval missing`);
+   }
+   for(const q of run.questions){
    const solutionTokens=lexical(q.solution.jp);checkPhrase({...q.solution,wordIds:solutionTokens.filter(t=>!t.grammar).map(t=>t.id)});
    if(q.contextLabels){const expressions=q.solution.jp.split(/[。！？]/).filter(s=>s.trim()),norm=s=>s.replace(/\s/g,'');if(expressions.length!==2||!norm(expressions[0]||'').startsWith(norm(q.fixedPrefix)))errors.push(`expression boundary ${q.id}`);}
    if(q.type==='bank'){
@@ -215,6 +223,7 @@ export function validateLessonContent(factory=createLessonQuiz){
    if(q.type==='bank'){q.bank.forEach(t=>check(t.jp));if(new Set(q.bank.map(t=>t.id)).size!==q.bank.length)errors.push(`duplicate occurrence ${q.id}`);if(q.teaching)q.teaching.examples.forEach(p=>check(p.jp));}
    else {if(new Set(q.options).size!==q.options.length||q.options.filter(o=>o===q.answer).length!==1)errors.push(`ambiguous ${q.id}`);if(q.speech){check(q.symbol);lexical(q.symbol);}if(q.optionLanguage==='ja')q.options.forEach(o=>{check(o);lexical(o);});}
    q.wordIds.forEach(id=>{if(!seen.has(id))errors.push(`future distractor ${id}`);});
+   }
   }
  }
  return errors;

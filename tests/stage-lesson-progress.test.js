@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as p from '../src/stage-lesson-progress.js';
-import {ackStageTeaching,pickStageToken} from '../src/stage-bank.js';
+import {pickStageToken} from '../src/stage-bank.js';
 import {createLessonQuiz} from '../src/stages.js';import {selectQuiz,checkQuiz,nextQuestion} from '../src/core.js';
-const finished=i=>{let q=createLessonQuiz(i);for(let n=0;n<10;n++){const x=q.questions[n];if(x.type==='bank'){q=ackStageTeaching(q);for(const id of x.answerTokens)q=pickStageToken(q,id);}else q=selectQuiz(q,x.options[0]);q=nextQuestion(checkQuiz(q));}return q;};
+const finished=i=>{let q=createLessonQuiz(i);for(let n=0;n<10;n++){const x=q.questions[n];if(x.type==='bank'){for(const id of x.answerTokens)q=pickStageToken(q,id);}else q=selectQuiz(q,x.options[0]);q=nextQuestion(checkQuiz(q));}return q;};
 test('legacy counts remain exact, read-only and mapped to five lessons; invalid fails closed',()=>{
  for(const [old,lessons] of [[0,0],[2,10],[10,50]]){const raw=JSON.stringify({version:1,completed:old}),writes=[];const store={getItem:k=>k===p.LEGACY_STAGES?raw:null,setItem:(...a)=>writes.push(a)};assert.equal(p.readGuestLessonProgress(store).completedLessons,lessons);assert.deepEqual(writes,[]);}
  for(const v of [{version:1,completed:11},{version:2,completed:2},{version:1,completed:2,extra:1}])assert.throws(()=>p.legacyLessons(v));
@@ -37,7 +37,7 @@ test('quiz new-word attributes never contain meanings across all 50 lessons; tea
    if(quiz.questions[index].type==='bank'){
     const filled=stageQuizView({...q,selectedTokens:quiz.questions[index].answerTokens},'');
     for(const span of spans(filled)){assert.match(span,/data-new-word-tooltip="新字"/);assert.match(span,/aria-label="新字"/);}
-    if(quiz.questions[index].teaching){const teaching=stageQuizView({...q,taught:[]},'');assert.ok(spans(teaching).some(s=>s.includes('新字：')));}
+    assert.doesNotMatch(stageQuizView({...q,taught:[]},''),/data-stage-teach|先學句型，再填詞|新字：/);
    }
   }
   const guide=stagesView({stages:{completedLessons:l.index},stagePage:'guide',stageLesson:l.index},'');
