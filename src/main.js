@@ -7,8 +7,13 @@ import {ackStageTeaching,pickStageToken,removeStageToken,clearStageTokens} from 
 import {createLessonQuiz} from './stages.js';
 import {completeStageLesson,readGuestLessonProgress,GUEST_LESSONS,mergeLessonProgress} from './stage-lesson-progress.js';
 import {stagesView,stageQuizView} from './stages-view.js';
+import {perfectLesson} from './stage-perfect.js';
+import {createResultCelebration,animateResult} from './result-celebration.js';
+const resultCelebration=createResultCelebration(()=>animateResult(document.querySelector('.stage-result')));
 import {railState} from './right-rail.js';
 import {createClickSound} from './interaction-sound.js';
+import {createQuestionAudio} from './question-audio.js';
+import {installPromptSpeech} from './prompt-words.js';
 import {vocabulary,encounterVocabulary,readGuestVocabulary,GUEST_VOCABULARY} from './vocabulary.js';
 import {createAvatarEditor} from './avatar-editor.js';
 import { kana } from './kana.js';
@@ -34,6 +39,10 @@ function applyPreferences(){
  root.dataset.motion=prefs.animations?'on':'off';state.romaji=prefs.showReading;
 }
 const interactionSound=createClickSound();
+let speechGeneration=0,speechOwner='';
+function cancelSpeech(owner){if(owner&&speechOwner!==owner)return;speechGeneration++;speechOwner='';window.speechSynthesis?.cancel();}
+const questionAudio=createQuestionAudio((text,valid)=>speak(text,{valid,automatic:true}),cancelSpeech);
+const promptSpeech=installPromptSpeech(document,speak,cancelSpeech);
 async function updatePreferences(change){
  if(state.preferencesSaving)return;
  const prefs=validatePreferences({...state.preferences,...change});
@@ -251,10 +260,20 @@ async function saveStageCompletion(){
   quiz.stageResult=result;if(result.ok){state.stages=mergeLessonProgress(state.stages,result.stages);state.stagesError='';}else state.stagesError=result.message;
  }catch{if(state.quiz!==quiz||state.vocabularyGeneration!==generation)return;quiz.stageResult={ok:false,message:'完成紀錄未確認儲存，未解鎖下一關。請重試或匯出作答。'};state.stagesError=quiz.stageResult.message;}
  quiz.saving=false;render();
+ if(quiz.stageResult?.ok)saveStageReward();
+}
+async function saveStageReward(){
+ const quiz=state.quiz,uid=state.user?.uid,generation=state.vocabularyGeneration;
+ if(!uid||quiz?.context!=='stage'||!quiz.stageResult?.ok||quiz.rewardPending||quiz.rewardResult?.ok)return;
+ try{perfectLesson(quiz);}catch{return;}
+ quiz.rewardAccount=true;quiz.rewardPending=true;render();
+ let result;try{result=await cloud.claimStagePerfect(quiz);}catch{result={ok:false,message:'完美獎勵尚未確認，請連線後重試。'};}
+ if(state.quiz!==quiz||state.user?.uid!==uid||state.vocabularyGeneration!==generation)return;
+ quiz.rewardResult=result;quiz.rewardPending=false;render();
 }
 function quizView(){
  const qz=state.quiz,s=quizSummary(qz);
- if(qz.context==='stage')return stageQuizView(qz,mascot);
+ if(qz.context==='stage')return stageQuizView({...qz,rewardAccount:!!state.user},mascot);
  if(qz.context==='placement')return placementView();
  if(qz.index>=qz.questions.length){
  const wrong=qz.answers.filter(a=>!a.correct&&a.kind!=='vocabulary');
@@ -282,7 +301,11 @@ function positionAccount(){
 function stagePreparationView(){
  return `<section class="stage-preparation" role="status"><p>${escape(state.stagesError||(!navigator.onLine?'目前離線，無法確認這個帳號的關卡。':'關卡進度尚未確認，請檢查連線或稍後重試。'))}</p><button class="secondary" data-action="stage-path">先查看階段路線</button><button class="text-button" data-tab="basic">前往學習</button><a href="./">重新載入</a></section>`;
 }
+let renderedResultQuestions=null;
 function render(){
+ const retainedResultScene=renderedResultQuestions===state.quiz?.questions?$('.stage-result-scene'):null;
+ promptSpeech.refresh();
+ questionAudio.update(state.quiz);
  $('#app').dataset.started='true';
  const startupError=$('#startup-error');if(startupError)startupError.hidden=true;
  // A visible guest fallback stays usable if the network returns before Auth.
@@ -302,6 +325,9 @@ function render(){
  const active=document.activeElement;
  const focusKey=active?.dataset.tab?`[data-tab="${active.dataset.tab}"]`:active?.dataset.avatarAction?`[data-avatar-action="${active.dataset.avatarAction}"]`:active?.dataset.avatarPreset?`[data-avatar-preset="${active.dataset.avatarPreset}"]`:active?.id==='avatar-upload'?'#avatar-upload':active?.dataset.action==='toggle-navigation'?'.mobile-nav-toggle':null;
  $('#app').innerHTML=`<a class="skip-link" href="#main">跳到主要內容</a>${header()}<div class="workspace"><header class="topbar"><span class="breadcrumb">日語自習室 <span>/</span> ${({stages:'階段',basic:'學習',kana:'文字',daily:'每日任務',advanced:'旅行表達',exam:'模擬測驗',shop:'寶石小店',profile:'個人檔案',more:'更多',settings:'設置',help:'幫助'})[state.tab]}</span><div class="account-area">${statusView()}${state.user?avatarEditor.markup():''}<button class="account-button" data-action="${state.user?'logout':'login'}">${state.user?'登出':'Google 登入'} <span aria-hidden="true">↗</span></button></div></header><div class="status-message ${state.status==='saved'&&state.ready&&!state.pending&&navigator.onLine&&!state.vocabularyError&&!Object.keys(state.vocabularyUnsaved).length&&state.message==='已同步・雲端已確認'?'mobile-confirmed':''} ${state.status==='error'?'error-message':''}" role="status">${escape(!navigator.onLine?'離線模式・未完成同步的作答請保持此頁開啟，並匯出備份。':state.message)}${state.user?'<span class="account-label">個人帳號</span>':''}</div><div class="learning-layout"><main id="main" tabindex="-1">${pendingNavigation&&state.user&&!state.stagesReady?stagePreparationView():state.quiz?quizView():state.tab==='stages'?stagesView(state,mascot):['basic','kana'].includes(state.tab)?basic():state.tab==='advanced'?advanced():state.tab==='daily'?dailyView():state.tab==='profile'?profileView():state.tab==='more'?moreView():state.tab==='settings'?settingsView():state.tab==='shop'?shopView():state.tab==='help'?helpView():exam()}</main>${rightRail()}</div><footer><span>日和・日語自習室</span></footer></div><div id="toast" class="toast" role="status"></div>${state.onboarding?onboardingView():''}${streakView()}`;
+ if(retainedResultScene&&$('.stage-result-scene'))$('.stage-result-scene').replaceWith(retainedResultScene);
+ renderedResultQuestions=$('.stage-result-scene')?state.quiz?.questions:null;
+ resultCelebration.update(state.quiz,{enabled:document.documentElement.dataset.motion==='on',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
  const overlay=$('.onboarding-overlay')||$('.celebration-overlay');$('.workspace').inert=Boolean(overlay);$('.sidebar').inert=Boolean(overlay);if(overlay)overlay.querySelector('button')?.focus({preventScroll:true});
  refreshNewWordTooltips();
  positionAccount();
@@ -312,12 +338,18 @@ function startQuiz(selected,count=10,context='general',targetDay=null){
  if(state.user && !state.ready){notify('還在讀取雲端進度，或目前沒有存取權限。請等待連線或登出使用訪客模式。');return;}
  state.quiz={...createQuiz(selected,count,Math.random,kana),context,targetDay};render();$('#main').focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
 }
-async function speak(text){
- if(!('speechSynthesis' in window)){notify('這個瀏覽器不支援語音朗讀。');return;}
- const voice=await japaneseVoice(speechSynthesis);
- if(!voice){notify('裝置尚無日語語音。請在系統語音設定安裝日本語（ja-JP），再重試。');return;}
- speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='ja-JP';utterance.rate=0.8;utterance.voice=voice;
- utterance.onerror=()=>notify('無法播放日語發音，請確認裝置有日語語音或稍後重試。');speechSynthesis.speak(utterance);
+async function speak(text,{valid=()=>true,automatic=false}={}){
+ const generation=++speechGeneration;speechOwner=automatic?'automatic':'user';
+ const current=()=>generation===speechGeneration&&valid();
+ if(!('speechSynthesis' in window)){if(!automatic)notify('這個瀏覽器不支援語音朗讀。');return;}
+ try{
+  const voice=await japaneseVoice(speechSynthesis);
+  if(!current())return;
+  if(!voice){if(!automatic)notify('裝置尚無日語語音。請在系統語音設定安裝日本語（ja-JP），再重試。');return;}
+  speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='ja-JP';utterance.rate=0.8;utterance.voice=voice;
+  utterance.onerror=()=>{if(current()&&!automatic)notify('無法播放日語發音，請確認裝置有日語語音或稍後重試。');};
+  speechSynthesis.speak(utterance);
+ }catch{if(current()&&!automatic)notify('無法播放日語發音，請稍後重試。');}
 }
 function exportProgress(){
  const data={format:'nihongo-study',version:1,exportedAt:new Date().toISOString(),scope:state.user?'account-cache':'guest-local',cloudStatus:state.status,stages:{version:1,completed:state.stages.invalid||(state.user&&!state.stagesReady)?null:state.stages.legacyCompletedUnits,confirmed:state.user?state.stagesReady:!state.stages.invalid,mapping:'preserved-legacy-unit-record-only'},stageLessons:{...state.stages,meaning:'confirmed-lesson-prefix-including-grandfathered-units-not-word-mastery',completedUnits:Math.floor(state.stages.completedLessons/5),syncStatus:state.user?(!navigator.onLine?'offline-cache':state.quiz?.context==='stage'&&state.quiz.saving?'unconfirmed':state.stagesError?'error':state.stagesReady?'server-confirmed':'loading'):state.stages.invalid?'invalid':state.stagesError?'guest-memory-unsaved':'guest-local'},stagePractice:state.quiz?.context==='stage'?{lessonId:state.quiz.lessonId,lessonIndex:state.quiz.lessonIndex,unitIndex:state.quiz.unitIndex,index:state.quiz.index,selected:state.quiz.selected??null,selectedTokens:state.quiz.selectedTokens||[],taught:state.quiz.taught||[],answers:state.quiz.answers,confirmed:state.quiz.stageResult?.ok===true}:null,progress:state.progress,vocabulary:{version:1,encountered:state.vocabulary,meaning:'answered-at-least-once-not-mastery',syncStatus:state.user?(!navigator.onLine?'offline-cache':state.vocabularyError?'error':Object.keys(state.vocabularyUnsaved).length?'unconfirmed':state.vocabularyReady?'server-confirmed':'loading'):state.vocabularyError?'guest-memory-unsaved':'guest-local'}};
@@ -326,10 +358,10 @@ function exportProgress(){
 document.addEventListener('click',event=>{
  if(state.moreOpen&&!event.target.closest('.more-popover,[data-tab=more]')){state.moreOpen=false;$('.more-popover')?.remove();}
  const button=event.target.closest('button');if(!button || button.disabled)return;
- if(event.isTrusted&&!button.matches('[data-answer],[data-bank-pick],[data-bank-remove],[data-bank-clear]'))interactionSound(state.preferences.soundEffects&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ if(event.isTrusted&&!button.matches('[data-answer],[data-bank-pick],[data-bank-remove],[data-bank-clear],[data-action=check]'))interactionSound(state.preferences.soundEffects&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
  if(button.closest('.right-rail')&&state.quiz){notify('請先完成或結束目前練習。');return;}
  if(button.dataset.avatarAction||button.dataset.avatarPreset){avatarEditor.click(button);return;}
- if(state.quiz?.completing||state.quiz?.saving){notify('請等候雲端確認後再操作。');return;}
+ if(state.quiz?.completing||state.quiz?.saving||state.quiz?.rewardPending){notify('請等候雲端確認後再操作。');return;}
  if(button.dataset.preference){updatePreferences({[button.dataset.preference]:!state.preferences[button.dataset.preference]});return;}
  if(button.dataset.annotation){updatePreferences({annotation:button.dataset.annotation});return;}
  if(button.dataset.action==='toggle-navigation'){state.mobileNavOpen=!state.mobileNavOpen;if(!state.mobileNavOpen)state.moreOpen=false;render();return;}
@@ -357,6 +389,7 @@ document.addEventListener('click',event=>{
  if(button.dataset.action==='check'){
    const before=state.quiz;const after=checkQuiz(before);if(after===before)return;
    const answer=after.answers.at(-1);state.quiz=after;
+   interactionSound.feedback(state.preferences.soundEffects,answer.correct);
    if(answer.kind==='vocabulary'){
     state.vocabulary=encounterVocabulary(state.vocabulary,answer.id);
     if(state.user){state.vocabularyUnsaved={...state.vocabularyUnsaved,[answer.id]:true};saveWord(answer.id);}else{try{localStorage.setItem(GUEST_VOCABULARY,JSON.stringify(state.vocabulary));}catch{state.vocabularyError='單字紀錄無法儲存本機，請先匯出備份。';notify(state.vocabularyError);}}
@@ -366,6 +399,7 @@ document.addEventListener('click',event=>{
  switch(button.dataset.action){
  case 'continue-guest':guestBootstrapReleased=true;render();break;
  case 'stage-save':saveStageCompletion();break;
+ case 'stage-reward-retry':saveStageReward();break;
  case 'stage-return':state.quiz=null;state.tab='stages';state.stagePage='path';render();break;
  case 'stage-path':pendingNavigation=null;state.stagePage='path';render();break;
  case 'stage-overview':state.stagePage='overview';render();break;
@@ -390,7 +424,7 @@ document.addEventListener('click',event=>{
  case 'placement-start':dismissIntro();state.quiz={questions:placementQuestions.map(q=>({...q,options:[...q.options]})),index:0,answers:[],context:'placement'};render();$('#main').focus({preventScroll:true});break;
  case 'celebration-close':state.celebration=null;render();break;
  case 'retry':{if(state.quiz.courseRow!=null){startCourse();break;}const ids=state.quiz.answers.filter(a=>!a.correct).map(a=>a.id);startQuiz(kana.filter(k=>ids.includes(k.id)),ids.length);break;}
- case 'finish':if(state.quiz?.completing||state.quiz?.saving){notify('請等候雲端確認完成。');break;}state.quiz=null;state.tab='basic';render();break;
+ case 'finish':if(state.quiz?.completing||state.quiz?.saving||state.quiz?.rewardPending){notify('請等候雲端確認完成。');break;}state.quiz=null;state.tab='basic';render();break;
  case 'quit':if(state.quiz?.completing){notify('請等候雲端確認完成。');break;}if(confirm(state.quiz?.context==='stage'?'結束這一關？尚未完成並確認的十題不計關卡完成，只保留先前已確認的關卡。':'結束這次練習？未完成 10 題不簽到、不扣寶石。一般假名作答紀錄會保留。')){state.quiz=null;render();}break;
  case 'login':if(state.quiz?.context==='stage'&&!confirm('登入會切換個人進度並結束本次階段練習，確定登入？'))break;cloud.login();break;
  case 'logout':if(!confirm(Object.keys(state.vocabularyUnsaved).length?'單字紀錄尚未確認儲存。登出會捨棄這個帳號目前未同步的單字紀錄；可先匯出備份。確定要登出嗎？':'確定要登出嗎？'))break;cloud.logout();break;
@@ -402,6 +436,8 @@ window.addEventListener('resize',()=>{positionAccount();positionMore();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&innerWidth<=760&&state.mobileNavOpen){state.mobileNavOpen=false;state.moreOpen=false;render();$('.mobile-nav-toggle')?.focus({preventScroll:true});}if(e.key==='Escape'&&state.moreOpen){state.moreOpen=false;render();$('.sidebar [data-tab=more]')?.focus({preventScroll:true});}const overlay=$('.onboarding-overlay')||$('.celebration-overlay');if(!overlay)return;if(e.key==='Escape'&&state.onboarding){dismissIntro();render();}if(e.key==='Tab'){const buttons=[...overlay.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 window.addEventListener('online',()=>{cloud.networkChanged();render();});window.addEventListener('offline',()=>{cloud.networkChanged();render();});
 matchMedia('(prefers-color-scheme:light)').addEventListener('change',()=>{if(state.preferences.theme==='system')applyPreferences();});
-window.addEventListener('beforeunload',e=>{if((state.quiz?.context==='stage'&&!state.quiz.stageResult?.ok)||state.pending||Object.keys(state.vocabularyUnsaved).length||(!state.user&&state.vocabularyError)||state.quiz?.completing||state.quiz?.saving){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if((state.quiz?.context==='stage'&&!state.quiz.stageResult?.ok)||state.pending||Object.keys(state.vocabularyUnsaved).length||(!state.user&&state.vocabularyError)||state.quiz?.completing||state.quiz?.saving||state.quiz?.rewardPending){e.preventDefault();e.returnValue='';}});
 document.addEventListener('change',event=>{if(event.target.id==='avatar-upload')avatarEditor.upload(event.target.files?.[0]);});
+window.addEventListener('pagehide',event=>{if(event.persisted){questionAudio.suspend();promptSpeech.suspend();}else{questionAudio.dispose();promptSpeech.dispose();}});
+window.addEventListener('pageshow',event=>{if(event.persisted){questionAudio.resume();promptSpeech.resume();}});
 render();cloud.init();

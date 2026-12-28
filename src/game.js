@@ -71,7 +71,7 @@ function validateGame(game, today) {
   if (!plain(game) || game.version !== 1 || !plain(game.days)) invalid();
   const keys = ['version', 'startDay', 'days', 'totalRewards', 'gems', 'makeupCount', 'lastMakeupDay'];
   if (!keys.every(key => Object.hasOwn(game, key))
-      || Object.keys(game).some(key => ![...keys, 'dailyRewards'].includes(key))) invalid();
+      || Object.keys(game).some(key => ![...keys, 'dailyRewards', 'stagePerfectRewards', 'stagePerfectLastLesson'].includes(key))) invalid();
   checkDay(game.startDay);
   if (game.startDay > today) invalid();
   const { dates, lengths } = runs(game.days);
@@ -81,10 +81,14 @@ function validateGame(game, today) {
   }
   const entitled = lengths.reduce((sum, length) => sum + Math.floor(length / 3), 0);
   const dailyRewards = 'dailyRewards' in game ? game.dailyRewards : 0;
+  const stage = 'stagePerfectRewards' in game ? game.stagePerfectRewards : 0;
+  if (!natural(stage) || stage > 50
+      || ('stagePerfectLastLesson' in game) !== (stage > 0)
+      || (stage > 0 && (!Number.isInteger(game.stagePerfectLastLesson) || game.stagePerfectLastLesson < 0 || game.stagePerfectLastLesson > 49))) invalid();
   if (!natural(game.totalRewards) || game.totalRewards !== entitled
       || !natural(game.makeupCount) || game.makeupCount > dates.length
       || !natural(dailyRewards) || dailyRewards > dates.length - game.makeupCount
-      || !natural(game.gems) || game.gems !== 100 * entitled + 20 * dailyRewards - 50 * game.makeupCount) invalid();
+      || !natural(game.gems) || game.gems !== 100 * entitled + 20 * dailyRewards + 20 * stage - 50 * game.makeupCount) invalid();
   if (game.makeupCount === 0) {
     if (game.lastMakeupDay !== '') invalid();
   } else {

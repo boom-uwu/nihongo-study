@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+test('stage CSS retains complete canonical base rules, never a truncated read artifact',()=>{const css=readFileSync(new URL('../src/stages.css',import.meta.url),'utf8');assert.ok(!css.includes('[truncated]'),'literal truncation marker corrupts the CSS parser');for(const selector of ['.stage-unit.done .unit-node{','.stage-examples{','.stage-guide>p{','.stage-result .result-actions{','.stage-quiz-title{'])assert.ok(css.includes(selector),selector);});

@@ -64,7 +64,7 @@ export function createCloud(onChange) {
     if(!user||!gameStore)return{ok:false,message:'請先登入指定帳號。'};
     const current=epoch;pending++;failure='';updateStatus();
     try{const result=await gameStore[method](...args);if(current!==epoch)return{ok:false,message:'帳號已切換，請重新確認。'};if(!result.ok)failure=result.message;return result;}
-    catch(e){failure='操作尚未確認，請確認網路後重試。';return{ok:false,message:failure};}
+    catch(e){if(current!==epoch)return{ok:false,message:'帳號已切換，請重新確認。'};failure='操作尚未確認，請確認網路後重試。';return{ok:false,message:failure};}
     finally{if(current===epoch){pending--;updateStatus();}}
   }
   return {
@@ -72,6 +72,7 @@ export function createCloud(onChange) {
     saveStage:async quiz=>{const current=epoch;pending++;failure='';updateStatus();try{const result=await stageStore?.save(quiz);if(current!==epoch)return {ok:false,message:'帳號已切換，單元尚未確認。'};if(!result?.ok)failure=result?.message||'單元尚未確認。';return result||{ok:false,message:failure};}finally{if(current===epoch){pending--;updateStatus();}}},
     saveVocabulary:async id=>{const current=epoch;pending++;failure='';updateStatus();try{const result=await vocabularyStore?.save(id);if(current!==epoch)return {ok:false,message:'帳號已切換，單字尚未確認。'};if(!result?.ok)failure=result?.message||'單字尚未確認。';return result||{ok:false,message:failure};}finally{if(current===epoch){pending--;updateStatus();}}},
     saveAvatar:async value=>{const current=epoch;const result=await avatarStore?.save(value);return current===epoch&&result?result:{ok:false,message:'帳號已切換，頭像尚未確認。'};},
+    claimStagePerfect:quiz=>accountOperation('claimStagePerfect',quiz),
     completeDay:(targetDay,answered,mode='daily')=>accountOperation('completeDay',targetDay,answered,mode),
     savePlacement:result=>accountOperation('savePlacement',result),
     savePreferences:result=>accountOperation('savePreferences',result),

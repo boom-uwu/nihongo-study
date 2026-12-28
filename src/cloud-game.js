@@ -1,4 +1,5 @@
 import {defaultPreferences,validatePreferences} from './preferences.js';
+import {claimPerfect} from './cloud-stage-perfect.js';
 function ownerPath(uid,name){if(typeof uid!=='string'||!uid||uid.includes('/'))throw Error('無效帳號');return `users/${uid}/meta/${name}`;}
 export const gameDocument=uid=>ownerPath(uid,'game');
 export const placementDocument=uid=>ownerPath(uid,'placement');
@@ -8,8 +9,9 @@ export function validatePlacement(value){
 }
 const gameKeys=['version','startDay','days','totalRewards','gems','makeupCount','lastMakeupDay'];
 const gameData=data=>{
- if(Object.keys(data).some(k=>![...gameKeys,'dailyRewards','lastCompletedDay','updatedAt'].includes(k)))throw Error('遊戲紀錄格式錯誤');
- return Object.fromEntries([...gameKeys,...(Object.hasOwn(data,'dailyRewards')?['dailyRewards']:[])].map(k=>[k,data[k]]));
+ const optional=['dailyRewards','stagePerfectRewards','stagePerfectLastLesson'];
+ if(Object.keys(data).some(k=>![...gameKeys,...optional,'lastCompletedDay','updatedAt'].includes(k)))throw Error('遊戲紀錄格式錯誤');
+ return Object.fromEntries([...gameKeys,...optional.filter(k=>Object.hasOwn(data,k))].map(k=>[k,data[k]]));
 };
 export function createGameStore({fs,db,uid,gameCore,today,emit,isOnline=()=>navigator.onLine}){
  const ref=fs.doc(db,gameDocument(uid)),pRef=fs.doc(db,placementDocument(uid)),prefRef=fs.doc(db,ownerPath(uid,'preferences'));
@@ -42,6 +44,10 @@ export function createGameStore({fs,db,uid,gameCore,today,emit,isOnline=()=>navi
    if(!alive||!isOnline())return{ok:false,message:'程度評估尚未同步，請連線後重試。'};
    try{const value=validatePlacement(result);await fs.setDoc(pRef,{...value,completedAt:fs.serverTimestamp()});return{ok:true,message:'程度建議已儲存。'};}
    catch(e){return{ok:false,message:e.message||'程度評估儲存失敗，請重試。'};}
+  },
+  async claimStagePerfect(quiz){
+   if(!alive||!ready||!isOnline())return {ok:false,message:'完美獎勵尚未確認，請連線並讀取寶石資料後重試。'};
+   return claimPerfect({fs,db,uid,quiz,today,gameData,isActive:()=>alive&&isOnline()});
   },
   async completeDay(targetDay,answered,mode='daily'){
    if(!alive||!ready||!isOnline())return{ok:false,message:'請先連上網路並讀取帳號簽到資料，再完成每日任務。'};

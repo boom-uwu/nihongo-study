@@ -1,4 +1,4 @@
-import {chromium} from '@playwright/test';
+import {chromium,expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {kana} from '../src/kana.js';
@@ -79,6 +79,7 @@ try {
    assert.equal(await page.locator('[data-action=finish]').count(),0);
    if(i===0||isWord&&i===5)await capture(page,`${dir}/${scenario}-${width}-${kind}-selected.png`);
    await page.locator('[data-action=check]').click();
+   await expect.poll(()=>page.evaluate(()=>window.fx)).toBe(before.fx+1);
    assert.equal(await page.locator('.quiz-symbol').textContent(),symbol,'check does not advance');
    assert.equal(await page.locator('[data-answer]:enabled').count(),0);
    assert.equal(await page.locator('[data-action=next]').textContent(),'繼續');

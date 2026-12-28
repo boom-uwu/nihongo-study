@@ -34,3 +34,23 @@
 .stage-primer .stage-word>p:first-child .stage-new-word[data-word-id]::after,
 .stage-quiz :is(.quiz-symbol,.quiz-options,.stage-token-bank,.stage-bank-slots) .stage-new-word[data-word-id]::after{width:6px;height:7px;left:0;top:10px}
 @media(max-width:760px){.stage-five-path{gap:7px}.lesson-node{border-radius:16px;min-height:92px;padding:4px}.lesson-riceball{width:38px;height:38px}.lesson-riceball .riceball{transform:scale(.21)}.stage-unit-heading h2{font-size:18px}.stage-teaching{padding:16px}.stage-bank-slots,.stage-token-bank{padding:10px;gap:8px}.stage-bank-slots button,.stage-token-bank button{padding:8px 10px}.stage-new-legend{font-size:12px}}
+
+/* Original speaking scene: riceball left, bubble right; existing palette/art.
+   Equal speaker rails center actual Japanese within the bubble, not the scene. */
+.stage-prompt-scene{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:18px;margin:24px 0}
+.stage-prompt-mascot{display:flex;align-items:center;justify-content:center;width:76px;height:100px;overflow:hidden;pointer-events:none}
+.stage-prompt-mascot .riceball{flex-shrink:0;transform:scale(.4)}
+.stage-speech-bubble{position:relative;min-width:0;border:2px solid var(--line);border-radius:22px;background:var(--surface);padding:12px 0}
+.stage-speech-bubble:before{content:"";position:absolute;left:-10px;top:calc(50% - 8px);width:16px;height:16px;background:var(--surface);border-bottom:2px solid var(--line);border-left:2px solid var(--line);transform:rotate(45deg);pointer-events:none}
+.stage-speech-bubble>.stage-reading{margin:0 12px 10px;text-align:center}
+.stage-speech-bubble .stage-question-prompt{margin:0;gap:8px}
+.stage-question-prompt [data-prompt-speech]{cursor:pointer;touch-action:manipulation}
+.stage-question-prompt [data-prompt-speech]:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:4px}
+/* Existing original riceball, one finite result-entry animation via WAAPI. */
+.stage-result-scene{position:relative;display:flex;align-items:center;justify-content:center;min-height:200px;max-width:280px;margin:0 auto 12px;padding-top:24px}
+.stage-result-scene .riceball{flex-shrink:0}
+.stage-result-spark{position:absolute;color:var(--lime);opacity:0;font-size:30px;pointer-events:none;left:12%;top:28%}
+.stage-result-spark:nth-of-type(3){left:auto;right:8%;top:18%}.stage-result-spark:nth-of-type(4){left:auto;right:20%;top:70%;font-size:20px}
+.stage-result h2{font-size:18px;color:var(--muted);overflow-wrap:anywhere}.stage-perfect-reward{border:2px solid var(--line);border-radius:16px;padding:12px;margin:16px 0}.stage-perfect-reward p{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.stage-result-scene .riceball,.stage-result-spark{animation:none!important;transition:none!important}}
+@media(max-width:760px){.stage-prompt-scene{grid-template-columns:28px minmax(0,1fr);gap:8px}.stage-prompt-mascot{width:28px;height:44px}.stage-prompt-mascot .riceball{transform:scale(.15)}.stage-speech-bubble{border-radius:18px}.stage-speech-bubble:before{width:10px;height:10px;left:-7px;top:calc(50% - 5px)}.stage-speech-bubble .stage-question-prompt{gap:4px}.stage-speech-bubble>.stage-reading{font-size:12px;margin-left:8px;margin-right:8px}}
