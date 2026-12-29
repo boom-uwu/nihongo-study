@@ -41,7 +41,7 @@ function applyPreferences(){
  root.dataset.theme=prefs.theme==='system'?(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):prefs.theme;
  root.dataset.motion=prefs.animations?'on':'off';state.romaji=prefs.showReading;
 }
-const interactionSound=createClickSound();
+const interactionSound=createClickSound(undefined,undefined,()=>state.preferences.soundEffects);
 let speechGeneration=0,speechOwner='';
 function cancelSpeech(owner){if(owner&&speechOwner!==owner)return;speechGeneration++;speechOwner='';window.speechSynthesis?.cancel();}
 const questionAudio=createQuestionAudio((text,valid)=>speak(text,{valid,automatic:true}),cancelSpeech);
@@ -305,8 +305,12 @@ function positionAccount(){
 function stagePreparationView(){
  return `<section class="stage-preparation" role="status"><p>${escape(state.stagesError||(!navigator.onLine?'目前離線，無法確認這個帳號的關卡。':'關卡進度尚未確認，請檢查連線或稍後重試。'))}</p><button class="secondary" data-action="stage-path">先查看階段路線</button><button class="text-button" data-tab="basic">前往學習</button><a href="./">重新載入</a></section>`;
 }
-let renderedResultQuestions=null;
+let renderedResultQuestions=null,feedbackRun=null,feedbackOwner=null;
 function render(){
+ // Immutable quiz updates retain questions; only an actual run/owner transition
+ // cancels pending/active feedback (not CHECK, next, settings or cloud rerenders).
+ const run=state.quiz?.questions??null,owner=state.user?.uid??null;
+ if(run!==feedbackRun||owner!==feedbackOwner){interactionSound.cancel();feedbackRun=run;feedbackOwner=owner;}
  const retainedResultScene=renderedResultQuestions===state.quiz?.questions?$('.stage-result-scene'):null;
  promptSpeech.refresh();
  questionAudio.update(state.quiz);
@@ -450,6 +454,6 @@ window.addEventListener('online',()=>{cloud.networkChanged();render();});window.
 matchMedia('(prefers-color-scheme:light)').addEventListener('change',()=>{if(state.preferences.theme==='system')applyPreferences();});
 window.addEventListener('beforeunload',e=>{if((state.quiz?.context==='stage'&&!state.quiz.stageResult?.ok)||state.pending||Object.keys(state.vocabularyUnsaved).length||(!state.user&&state.vocabularyError)||state.quiz?.completing||state.quiz?.saving||state.quiz?.rewardPending){e.preventDefault();e.returnValue='';}});
 document.addEventListener('change',event=>{if(event.target.id==='avatar-upload')avatarEditor.upload(event.target.files?.[0]);});
-window.addEventListener('pagehide',event=>{if(event.persisted){questionAudio.suspend();promptSpeech.suspend();}else{questionAudio.dispose();promptSpeech.dispose();}});
+window.addEventListener('pagehide',event=>{interactionSound.cancel();if(event.persisted){questionAudio.suspend();promptSpeech.suspend();}else{questionAudio.dispose();promptSpeech.dispose();}});
 window.addEventListener('pageshow',event=>{if(event.persisted){questionAudio.resume();promptSpeech.resume();}});
 render();cloud.init();
